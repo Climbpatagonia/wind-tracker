@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>WindTrack Sur · Pronóstico de Vientos y Mareas</title>
+  <title>Windsurf Ushuaia · Pronóstico de Vientos y Mareas</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
@@ -147,6 +147,39 @@
       line-height: 1.4;
     }
     .status-banner.good { border-left-color: var(--good); background: rgba(22, 163, 74, 0.08); }
+    .current-observation {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .current-advice {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .wind-threshold { white-space: nowrap; }
+    .wind-threshold input {
+      width: 54px;
+      margin: 0 3px;
+      padding: 4px 5px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--text);
+      font-weight: 700;
+    }
+    .airport-periods { display: grid; gap: 8px; }
+    .airport-period {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+    }
+    .airport-period strong { color: var(--text); }
+    .forecast-disclaimer { margin-top: 10px; }
 
     .filter-bar {
       display: flex;
@@ -343,7 +376,7 @@
       <div class="brand">
         <div class="logo-circle">⛵</div>
         <div>
-          <h1>WINDTRACK SUR</h1>
+          <h1>WINDSURF USHUAIA</h1>
           <span>Pronóstico de vientos y mareas</span>
         </div>
       </div>
@@ -382,6 +415,47 @@
 
   <main>
     <div id="view-forecast" class="view active forecast-page">
+      <div class="card">
+        <div class="card-title">
+          <span id="nowTitle">AHORA · RÍO GRANDE (COSTA)</span>
+          <button class="btn-action btn-sec" type="button" onclick="speakCurrent()">🔊 Escuchar</button>
+        </div>
+        <div class="hero-grid">
+          <div class="wind-main">
+            <div class="dir-circle" id="nowArrow">➤</div>
+            <div>
+              <div class="wind-big"><span id="nowWind">--</span> <small>kn</small></div>
+              <div class="wind-sub" id="nowDetails">rachas -- kn · --</div>
+            </div>
+          </div>
+          <div class="metrics-boxes">
+            <div class="m-box"><span>Temperatura</span><strong id="nowTemp">--°</strong></div>
+            <div class="m-box"><span>Sensación térmica</span><strong id="nowFeel">--°</strong></div>
+            <div class="m-box"><span>Marea est.</span><strong id="nowTide">-- m</strong></div>
+          </div>
+        </div>
+        <div class="current-observation" id="observationDetails">Esperando observación meteorológica...</div>
+        <div id="windAdvice" class="status-banner">
+          <div class="current-advice">
+            <span id="windAdviceText">Cargando condiciones de navegación...</span>
+            <label class="wind-threshold">Viento mínimo
+              <input id="minWind" type="number" min="0" max="50" value="15" onchange="renderCurrent()" /> kn
+            </label>
+          </div>
+          <div id="windWindow"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>PRONÓSTICO DEL AEROPUERTO (MODELO SAWE)</span></div>
+        <div class="airport-periods" id="airportForecast">
+          <span>Esperando el pronóstico...</span>
+        </div>
+        <div class="tide-footer forecast-disclaimer">
+          Tendencia del modelo meteorológico para Río Grande; no sustituye al TAF oficial.
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-title"><span>MAREA · HOY (ESTIMACIÓN ARMÓNICA LOCAL)</span></div>
         <canvas id="tideChart" height="95"></canvas>
@@ -496,13 +570,15 @@
             forecast = data;
             renderDays();
             renderForecast();
+            renderAirportForecast();
             drawTideChart();
           })
           .catch(error => {
             forecast = null;
+            document.getElementById("airportForecast").textContent =
+              "No fue posible cargar el pronóstico del aeropuerto.";
             document.getElementById("forecastBody").innerHTML =
               '<tr><td colspan="5">No fue posible cargar el pronóstico. Comprueba tu conexión e intenta nuevamente.</td></tr>';
-            document.getElementById("forecastCount").textContent = "";
             document.getElementById("tideSummary").textContent = "No se pudo actualizar el pronóstico.";
             console.error(error);
           })
@@ -584,19 +660,105 @@
         `rotate(${current.wind_direction_10m + 90}deg)`;
 
       const advice = document.getElementById("windAdvice");
+      const adviceText = document.getElementById("windAdviceText");
       if (wind < 8) {
-        advice.textContent = "Viento suave. Condiciones adecuadas para navegación recreativa.";
+        adviceText.textContent = "Viento suave. Condiciones adecuadas para navegación recreativa.";
         advice.className = "status-banner good";
       } else if (wind < 18) {
-        advice.textContent = "Viento moderado. Revisa la ropa térmica y mantén margen de seguridad.";
+        adviceText.textContent = "Viento moderado. Revisa la ropa térmica y mantén margen de seguridad.";
         advice.className = "status-banner";
       } else {
-        advice.textContent = "Viento fuerte. Valora cancelar la salida y revisar el parte marítimo.";
+        adviceText.textContent = "Viento fuerte. Valora cancelar la salida y revisar el parte marítimo.";
         advice.className = "status-banner";
       }
 
       const tide = estimateTide(new Date());
       document.getElementById("nowTide").textContent = `${tide.toFixed(2)} m`;
+
+      const observedAt = stationObservation?.stationTime;
+      const observationDate = observedAt ? new Date(observedAt) : null;
+      const ageMinutes = observationDate && Number.isFinite(observationDate.getTime())
+        ? Math.max(0, Math.round((Date.now() - observationDate.getTime()) / 60000))
+        : null;
+      const modelWind = forecast?.current
+        ? `${Math.round(Number(forecast.current.wind_speed_10m))} kn`
+        : "sin dato de modelo";
+      document.getElementById("observationDetails").textContent = stationObservation
+        ? `Medido en el aeropuerto (SAWE)${ageMinutes === null ? "" : ` hace ${ageMinutes} min`} · pronóstico: ${modelWind}`
+        : `Dato del modelo meteorológico · ${modelWind}`;
+
+      const threshold = Number(document.getElementById("minWind").value);
+      const nextWindow = getNextWindWindow(threshold);
+      document.getElementById("windWindow").textContent = nextWindow
+        ? `Próxima ventana: ${nextWindow}`
+        : `No se prevé viento de ${threshold} kn o más en el pronóstico disponible.`;
+    }
+
+    function getNextWindWindow(threshold) {
+      if (!forecast?.hourly?.time || !Number.isFinite(threshold)) return null;
+      const now = Date.now();
+      const index = forecast.hourly.time.findIndex((time, i) =>
+        new Date(time).getTime() >= now - 30 * 60 * 1000 &&
+        Number(forecast.hourly.wind_speed_10m[i]) >= threshold);
+      if (index < 0) return null;
+      const time = new Date(forecast.hourly.time[index]);
+      const label = time.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+      const day = time.toDateString() === new Date().toDateString()
+        ? "hoy"
+        : time.toDateString() === new Date(Date.now() + 86400000).toDateString()
+          ? "mañana"
+          : time.toLocaleDateString("es-AR", { weekday: "long" });
+      const wind = Math.round(Number(forecast.hourly.wind_speed_10m[index]));
+      const direction = windDirection(Number(forecast.hourly.wind_direction_10m[index]));
+      return `${day} ${label} h · ${wind} kn ${direction}`;
+    }
+
+    function renderAirportForecast() {
+      const container = document.getElementById("airportForecast");
+      if (document.getElementById("spotSelect").value !== "-53.7877,-67.7095") {
+        container.textContent = "Este pronóstico corresponde al aeropuerto SAWE de Río Grande.";
+        return;
+      }
+      if (!forecast?.hourly?.time) {
+        container.textContent = "Pronóstico del aeropuerto no disponible.";
+        return;
+      }
+
+      const now = Date.now();
+      const startIndex = forecast.hourly.time.findIndex(time => new Date(time).getTime() >= now - 30 * 60 * 1000);
+      if (startIndex < 0) {
+        container.textContent = "No hay períodos futuros en el pronóstico disponible.";
+        return;
+      }
+
+      const periods = [];
+      for (let offset = 0; offset < 24; offset += 6) {
+        const index = startIndex + offset;
+        if (index >= forecast.hourly.time.length) break;
+        const periodEnd = forecast.hourly.time[Math.min(index + 5, forecast.hourly.time.length - 1)];
+        const start = new Date(forecast.hourly.time[index]);
+        const end = new Date(periodEnd);
+        const wind = Math.round(Number(forecast.hourly.wind_speed_10m[index]));
+        const direction = windDirection(Number(forecast.hourly.wind_direction_10m[index]));
+        const formatTime = date => date.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+        periods.push(
+          `<div class="airport-period"><strong>${formatTime(start)}–${formatTime(end)} h</strong>` +
+          ` cambiando a <span class="kn-pill kn-good">${wind} kn</span> ${direction}</div>`
+        );
+      }
+      container.innerHTML = periods.join("");
+    }
+
+    function speakCurrent() {
+      if (!("speechSynthesis" in window)) return;
+      const text = `Viento ${document.getElementById("nowWind").textContent} nudos, ` +
+        `${document.getElementById("nowDetails").textContent}. ` +
+        `Temperatura ${document.getElementById("nowTemp").textContent}. ` +
+        `Sensación térmica ${document.getElementById("nowFeel").textContent}.`;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "es-AR";
+      window.speechSynthesis.speak(utterance);
     }
 
     function parseStationNumber(value) {
