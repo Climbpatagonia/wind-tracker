@@ -457,7 +457,7 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>MAREA · HOY (ESTIMACIÓN ARMÓNICA LOCAL)</span></div>
+        <div class="card-title"><span>MAREA · RÍO GRANDE (TABLA DE MAREAS)</span></div>
         <canvas id="tideChart" height="95"></canvas>
         <div class="tide-footer" id="tideSummary"></div>
       </div>
@@ -512,6 +512,7 @@
   <script>
     let forecast = null;
     let stationObservation = null;
+    let tideTable = null;
     let spotMap = null;
     let sessionMap = null;
     let sessionMarker = null;
@@ -583,6 +584,29 @@
             console.error(error);
           })
       ];
+
+      document.getElementById("tideSummary").textContent = "Actualizando mareas...";
+      requests.push(
+        fetch("./tides.json", { cache: "no-store" })
+          .then(response => {
+            if (!response.ok) throw new Error(`Tabla de mareas: HTTP ${response.status}`);
+            return response.json();
+          })
+          .then(data => {
+            if (!data.days || !data.timeZone || !data.source || !data.retrievedDate) {
+              throw new Error("La respuesta de mareas no tiene el formato esperado");
+            }
+            tideTable = data;
+            drawTideChart();
+          })
+          .catch(error => {
+            tideTable = null;
+            document.getElementById("nowTide").textContent = "No disponible";
+            document.getElementById("tideSummary").textContent =
+              "No se pudieron cargar las mareas de Río Grande.";
+            console.error(error);
+          })
+      );
 
       if (isRioGrande) {
         requests.push(
@@ -672,8 +696,10 @@
         advice.className = "status-banner";
       }
 
-      const tide = estimateTide(new Date());
-      document.getElementById("nowTide").textContent = `${tide.toFixed(2)} m`;
+      const tide = getCurrentTideState();
+      document.getElementById("nowTide").textContent = tide
+        ? `${tide.height.toFixed(1)} m · ${tide.trend}`
+        : "No disponible";
 
       const observedAt = stationObservation?.stationTime;
       const observationDate = observedAt ? new Date(observedAt) : null;
@@ -866,13 +892,72 @@
       return directions[Math.round(degrees / 45) % 8];
     }
 
-    function estimateTide(date) {
-      const start = new Date(date);
-      start.setHours(0, 0, 0, 0);
-      const hours = (date - start) / 3600000;
-      const first = 0.95 * Math.sin((2 * Math.PI * (hours - 1.2)) / 12.42);
-      const second = 0.28 * Math.sin((2 * Math.PI * (hours - 0.3)) / 6.21);
-      return 1.45 + first + second;
+    function getTideDateTime(date) {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: tideTable.timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+      }).formatToParts(date).reduce((values, part) => {
+        values[part.type] = part.value;
+        return values;
+      }, {});
+      return {
+        dateKey: `${parts.year}-${parts.month}-${parts.day}`,
+        minute: Number(parts.hour) * 60 + Number(parts.minute)
+      };
+    }
+
+    function getTideEvents(dateKey) {
+      if (!tideTable?.days) return [];
+      const today = Date.parse(`${dateKey}T00:00:00Z`);
+      return [-1, 0, 1].flatMap(dayOffset => {
+        const key = new Date(today + dayOffset * 86400000).toISOString().slice(0, 10);
+        return (tideTable.days[key] || []).map(event => {
+          const [hour, minute] = event.time.split(":").map(Number);
+          return {
+            ...event,
+            dateKey: key,
+            minute: dayOffset * 1440 + hour * 60 + minute
+          };
+        });
+      }).sort((a, b) => a.minute - b.minute);
+    }
+
+    function tideHeightAt(events, minute) {
+      if (!events.length) return null;
+      let before = null;
+      let after = null;
+      for (const event of events) {
+        if (event.minute <= minute) before = event;
+        if (event.minute >= minute) {
+          after = event;
+          break;
+        }
+      }
+      before = before || events[0];
+      after = after || events[events.length - 1];
+      if (before === after) return before.heightM;
+      const progress = (minute - before.minute) / (after.minute - before.minute);
+      const easedProgress = (1 - Math.cos(Math.PI * progress)) / 2;
+      return before.heightM + (after.heightM - before.heightM) * easedProgress;
+    }
+
+    function getCurrentTideState() {
+      if (!tideTable || document.getElementById("spotSelect").value !== "-53.7877,-67.7095") return null;
+      const current = getTideDateTime(new Date());
+      if (tideTable.retrievedDate !== current.dateKey) return null;
+      const events = getTideEvents(current.dateKey);
+      const height = tideHeightAt(events, current.minute);
+      const laterHeight = tideHeightAt(events, current.minute + 10);
+      if (height === null || laterHeight === null) return null;
+      return {
+        height,
+        trend: laterHeight > height + 0.01 ? "subiendo" : laterHeight < height - 0.01 ? "bajando" : "cambiando"
+      };
     }
 
     function drawTideChart() {
@@ -887,50 +972,109 @@
 
       const width = rect.width;
       const height = chartHeight;
-      const values = [];
-      const now = new Date();
-      for (let hour = 0; hour <= 24; hour++) {
-        const date = new Date(now);
-        date.setHours(hour, 0, 0, 0);
-        values.push(estimateTide(date));
-      }
-      const min = 0;
-      const max = 3;
-
       context.clearRect(0, 0, width, height);
+      const summary = document.getElementById("tideSummary");
+      if (!tideTable || document.getElementById("spotSelect").value !== "-53.7877,-67.7095") {
+        summary.textContent = tideTable
+          ? "La tabla de mareas disponible corresponde a Río Grande."
+          : "No se pudieron cargar las mareas de Río Grande.";
+        return;
+      }
+
+      const current = getTideDateTime(new Date());
+      if (tideTable.retrievedDate !== current.dateKey) {
+        summary.textContent = `Datos de mareas desactualizados (${tideTable.retrievedDate}); esperando la actualización diaria.`;
+        return;
+      }
+      const todayEvents = tideTable.days[current.dateKey];
+      const events = getTideEvents(current.dateKey);
+      if (!todayEvents?.length || events.length < 2) {
+        summary.textContent = `La fuente no publicó datos suficientes para ${current.dateKey}.`;
+        return;
+      }
+
+      const values = Array.from({ length: 145 }, (_, index) => tideHeightAt(events, index * 10));
+      const plot = { left: 36, right: width - 8, top: 12, bottom: height - 27 };
+      const min = 0;
+      const max = 9;
+      const xAt = minute => plot.left + (minute / 1440) * (plot.right - plot.left);
+      const yAt = value => plot.bottom - ((value - min) / (max - min)) * (plot.bottom - plot.top);
+
       context.strokeStyle = getComputedStyle(document.body).getPropertyValue("--border").trim();
       context.fillStyle = getComputedStyle(document.body).getPropertyValue("--muted").trim();
       context.lineWidth = 1;
       context.font = "11px sans-serif";
 
-      for (let i = 0; i <= 4; i++) {
-        const y = 10 + i * ((height - 28) / 4);
+      for (let level = 0; level <= 8; level += 2) {
+        const y = yAt(level);
         context.beginPath();
-        context.moveTo(24, y);
-        context.lineTo(width - 8, y);
+        context.moveTo(plot.left, y);
+        context.lineTo(plot.right, y);
         context.stroke();
+        context.fillText(`${level}m`, 2, y + 4);
       }
+
+      context.beginPath();
+      values.forEach((value, index) => {
+        const x = xAt(index * 10);
+        const y = yAt(value);
+        index ? context.lineTo(x, y) : context.moveTo(x, y);
+      });
+      context.lineTo(plot.right, plot.bottom);
+      context.lineTo(plot.left, plot.bottom);
+      context.closePath();
+      context.fillStyle = "rgba(2, 132, 199, 0.16)";
+      context.fill();
 
       context.strokeStyle = "#0284c7";
       context.lineWidth = 2.5;
       context.beginPath();
       values.forEach((value, index) => {
-        const x = 24 + (index / 24) * (width - 32);
-        const y = height - 18 - ((value - min) / (max - min)) * (height - 28);
+        const x = xAt(index * 10);
+        const y = yAt(value);
         index ? context.lineTo(x, y) : context.moveTo(x, y);
       });
       context.stroke();
 
-      for (let hour = 0; hour <= 24; hour += 6) {
-        const x = 24 + (hour / 24) * (width - 32);
-        context.fillText(`${String(hour).padStart(2, "0")}:00`, x - 12, height - 3);
+      for (let hour = 0; hour <= 24; hour += 3) {
+        const x = xAt(hour * 60);
+        context.fillStyle = getComputedStyle(document.body).getPropertyValue("--muted").trim();
+        context.fillText(`${String(hour).padStart(2, "0")}h`, x - 10, height - 4);
       }
 
-      const current = estimateTide(new Date());
-      document.getElementById("tideSummary").innerHTML =
-        `<span>Marea actual: <b>${current.toFixed(2)} m</b></span>` +
-        `<span>Escala estimada: <b>${Math.min(...values).toFixed(2)}–${Math.max(...values).toFixed(2)} m</b></span>` +
-        `<span>Datos armónicos aproximados</span>`;
+      const currentX = xAt(current.minute);
+      context.save();
+      context.setLineDash([4, 4]);
+      context.strokeStyle = "#dc2626";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(currentX, plot.top);
+      context.lineTo(currentX, plot.bottom);
+      context.stroke();
+      context.restore();
+
+      todayEvents.forEach(event => {
+        const [hour, minute] = event.time.split(":").map(Number);
+        const x = xAt(hour * 60 + minute);
+        const y = yAt(event.heightM);
+        context.beginPath();
+        context.arc(x, y, 4, 0, Math.PI * 2);
+        context.fillStyle = event.type === "pleamar" ? "#0f766e" : "#0284c7";
+        context.fill();
+        context.fillStyle = getComputedStyle(document.body).getPropertyValue("--text").trim();
+        context.font = "bold 11px sans-serif";
+        const label = `${event.time} · ${event.heightM.toFixed(1)}m`;
+        context.fillText(label, Math.max(plot.left, Math.min(x - 30, plot.right - 74)),
+          y + (event.type === "pleamar" ? -9 : 17));
+      });
+
+      const eventLabels = todayEvents.map(event => {
+        const type = event.type === "pleamar" ? "Pleamar" : "Bajamar";
+        const icon = event.type === "pleamar" ? "▲" : "▼";
+        return `<span>${icon} ${type} <b>${event.time} · ${event.heightM.toFixed(1)} m</b></span>`;
+      }).join("");
+      summary.innerHTML = eventLabels +
+        `<span>Curva interpolada · tabla consultada ${tideTable.retrievedDate} · <a href="${tideTable.source}" target="_blank" rel="noopener noreferrer">fuente</a></span>`;
     }
 
     function initSpotMap() {

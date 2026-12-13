@@ -6,6 +6,7 @@ Pronóstico web de viento y mareas para spots de Tierra del Fuego.
 
 - Pronóstico horario de Open-Meteo.
 - Observación de viento en Río Grande desde la estación EARG.
+- Mareas de Río Grande actualizadas a diario desde [Tabla de mareas](https://tablademareas.com/ar/tierra-del-fuego/rio-grande); la curva interpola entre las pleamares y bajamares publicadas.
 - Selección de ubicación y modelo meteorológico.
 - Mapa con Leaflet/OpenStreetMap.
 - Registro de recorridos mediante GPS.
@@ -13,6 +14,6 @@ Pronóstico web de viento y mareas para spots de Tierra del Fuego.
 
 ## Publicación
 
-El sitio es estático y se publica desde la rama `main` con GitHub Pages.
+El sitio se publica desde `main` con GitHub Pages. Un workflow actualiza los datos de mareas a diario y solicita una nueva publicación.
 
 No requiere compilación ni instalación de dependencias.
