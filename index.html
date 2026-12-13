@@ -336,6 +336,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     let forecast = null;
+    let stationObservation = null;
     let spotMap = null;
     let sessionMap = null;
     let sessionMarker = null;
@@ -365,6 +366,7 @@
       const [lat, lon] = document.getElementById("spotSelect").value.split(",");
       const model = document.getElementById("modelSelect").value;
       const name = spotName();
+      const isRioGrande = document.getElementById("spotSelect").value === "-53.7877,-67.7095";
       document.getElementById("nowTitle").textContent = `AHORA · ${name.toUpperCase()}`;
       document.getElementById("updateTime").textContent = "Actualizando...";
       document.getElementById("mapTitle").textContent = `MAPA DEL SPOT · ${name.toUpperCase()}`;
@@ -379,18 +381,65 @@
         models: model
       });
 
-      try {
-        const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
-        if (!response.ok) throw new Error("No se pudo obtener el pronóstico");
-        forecast = await response.json();
-        renderCurrent();
-        renderForecast();
-        drawTideChart();
+      const requests = [
+        fetch(`https://api.open-meteo.com/v1/forecast?${params}`)
+          .then(response => {
+            if (!response.ok) throw new Error(`Pronóstico: HTTP ${response.status}`);
+            return response.json();
+          })
+          .then(data => {
+            forecast = data;
+            renderForecast();
+            drawTideChart();
+          })
+          .catch(error => {
+            forecast = null;
+            document.getElementById("forecastBody").innerHTML =
+              '<tr><td colspan="5">No fue posible cargar el pronóstico. Comprueba tu conexión e intenta nuevamente.</td></tr>';
+            document.getElementById("forecastCount").textContent = "";
+            document.getElementById("tideSummary").textContent = "No se pudo actualizar el pronóstico.";
+            console.error(error);
+          })
+      ];
+
+      if (isRioGrande) {
+        requests.push(
+          fetch("https://earg-weather-proxy.onrender.com/weather-view", { cache: "no-store" })
+            .then(response => {
+              if (!response.ok) throw new Error(`Estación EARG: HTTP ${response.status}`);
+              return response.json();
+            })
+            .then(data => {
+              stationObservation = {
+                temperature: parseStationNumber(data.temperature),
+                feelsLike: parseStationNumber(data.feelsLike),
+                windSpeedKnots: parseStationNumber(data.windSpeed) / 1.852,
+                windGustKnots: parseStationNumber(data.windGust) / 1.852,
+                windDirection: String(data.windDirection),
+                stationTime: String(data.stationTime)
+              };
+            })
+            .catch(error => {
+              stationObservation = null;
+              console.error(error);
+            })
+        );
+      } else {
+        stationObservation = null;
+      }
+
+      await Promise.all(requests);
+      renderCurrent();
+      if (isRioGrande && stationObservation) {
         document.getElementById("updateTime").textContent =
-          `Actualizado ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-      } catch (error) {
+          `Estación EARG · ${stationObservation.stationTime}`;
+      } else if (isRioGrande) {
+        document.getElementById("updateTime").textContent = "EARG no disponible · modelo";
+      } else if (forecast) {
+        document.getElementById("updateTime").textContent =
+          `Modelo · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      } else {
         document.getElementById("updateTime").textContent = "Sin conexión";
-        document.getElementById("windAdvice").textContent = "No fue posible cargar el pronóstico. Comprueba tu conexión e intenta nuevamente.";
       }
 
       if (spotMap) {
@@ -404,11 +453,20 @@
     }
 
     function renderCurrent() {
-      if (!forecast || !forecast.current) return;
-      const current = forecast.current;
+      if (!stationObservation && (!forecast || !forecast.current)) return;
+      const current = stationObservation
+        ? {
+            temperature_2m: stationObservation.temperature,
+            apparent_temperature: stationObservation.feelsLike,
+            wind_speed_10m: stationObservation.windSpeedKnots,
+            wind_gusts_10m: stationObservation.windGustKnots,
+            wind_direction_10m: compassDegrees(stationObservation.windDirection),
+            wind_direction_text: stationObservation.windDirection
+          }
+        : forecast.current;
       const wind = Number(current.wind_speed_10m);
       const gust = Number(current.wind_gusts_10m);
-      const direction = windDirection(current.wind_direction_10m);
+      const direction = current.wind_direction_text || windDirection(current.wind_direction_10m);
 
       document.getElementById("nowWind").textContent = wind.toFixed(1);
       document.getElementById("nowDetails").textContent =
@@ -432,6 +490,18 @@
 
       const tide = estimateTide(new Date());
       document.getElementById("nowTide").textContent = `${tide.toFixed(2)} m`;
+    }
+
+    function parseStationNumber(value) {
+      const number = Number(String(value).replace(",", "."));
+      if (!Number.isFinite(number)) throw new Error(`Valor inválido recibido de EARG: ${value}`);
+      return number;
+    }
+
+    function compassDegrees(direction) {
+      const points = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+      const index = points.indexOf(String(direction).toUpperCase());
+      return index < 0 ? 0 : index * 22.5;
     }
 
     function renderForecast() {
