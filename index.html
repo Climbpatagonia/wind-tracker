@@ -388,6 +388,9 @@
             return response.json();
           })
           .then(data => {
+            if (!data.current || !data.hourly?.time || !data.hourly?.wind_speed_10m) {
+              throw new Error("La respuesta del pronóstico no tiene el formato esperado");
+            }
             forecast = data;
             renderForecast();
             drawTideChart();
