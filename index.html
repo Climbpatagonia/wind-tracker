@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WindTrack Sur · Pronóstico & GPS Náutico</title>
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <script src="https://unpkg.com"></script>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+      --accent: #38bdf8; --good: #22c55e; --warn: #f59e0b; --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 70px; }
+    header { padding: 14px 16px; background: #020617; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    header h1 { margin: 0; font-size: 1.1rem; color: var(--accent); }
+    select, button, input { background: var(--card); color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 8px 10px; font-size: 0.9rem; }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #0f172a; border: none; }
+    button.danger { background: var(--danger); color: white; border: none; }
+    .tabs { display: flex; position: fixed; bottom: 0; width: 100%; background: #020617; border-top: 1px solid #334155; z-index: 1000; }
+    .tab-btn { flex: 1; padding: 14px; border: none; background: none; color: var(--muted); border-radius: 0; }
+    .tab-btn.active { color: var(--accent); border-top: 2px solid var(--accent); }
+    .view { display: none; padding: 16px; max-width: 800px; margin: 0 auto; }
+    .view.active { display: block; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 14px; border: 1px solid #334155; }
+    .controls-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+    .grid-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
+    .stat-box { background: #0f172a; padding: 12px; border-radius: 10px; text-align: center; }
+    .stat-val { font-size: 1.8rem; font-weight: 800; color: var(--accent); }
+    .stat-lbl { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 8px 4px; text-align: center; border-bottom: 1px solid #334155; }
+    .badge { padding: 3px 7px; border-radius: 6px; font-weight: 700; color: #0f172a; }
+    #map { height: 260px; border-radius: 10px; margin-top: 10px; z-index: 1; }
+    .session-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #334155; }
+    .alert-box { font-size: 0.8rem; color: var(--warn); background: rgba(245, 158, 11, 0.1); padding: 10px; border-radius: 8px; margin-top: 10px; }
+    #waterLockOverlay {
+      display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.94); z-index: 9999;
+      flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⛵ WindTrack Sur</h1>
+  <select id="spotSelect" onchange="loadForecast()">
+    <option value="-53.7877,-67.7095">Río Grande (Costa Atlántica)</option>
+    <option value="-54.8019,-68.3030">Ushuaia (Canal Beagle)</option>
+    <option value="-54.5108,-67.1955">Tolhuin (Lago Fagnano)</option>
+  </select>
+</header>
+
+<!-- PANTALLA DE BLOQUEO ANTI-AGUA -->
+<div id="waterLockOverlay">
+  <div style="font-size: 3rem; margin-bottom: 10px;">🔒</div>
+  <h2>Modo Agua Activo</h2>
+  <p style="color:var(--muted); max-width: 280px;">Pantalla bloqueada contra toques accidentales. El GPS sigue grabando.</p>
+  <div id="lockStats" style="font-size: 1.5rem; font-weight: bold; color: var(--accent); margin: 20px 0;">0.0 kn · 0.00 km</div>
+  <button id="unlockBtn" class="primary" style="padding: 16px 24px; font-size: 1rem;">Mantener 2s para desbloquear</button>
+</div>
+
+<!-- VISTA 1: PRONÓSTICO -->
+<div id="view-forecast" class="view active">
+  <div class="card">
+    <div class="controls-row">
+      <select id="modelSelect" onchange="loadForecast()">
+        <option value="best_match">Modelo: Automático</option>
+        <option value="ecmwf_ifs025">ECMWF (Europa)</option>
+        <option value="gfs_seamless">GFS (NOAA)</option>
+        <option value="icon_seamless">ICON (Alemania)</option>
+        <option value="gem_seamless">GEM (Canadá)</option>
+      </select>
+      <label style="font-size:0.85rem;">Mín kn: <input type="number" id="minKn" value="14" style="width:55px" onchange="renderForecast()"></label>
+      <label style="font-size:0.85rem;">Máx kn: <input type="number" id="maxKn" value="32" style="width:55px" onchange="renderForecast()"></label>
+    </div>
+    <canvas id="windChart" height="140"></canvas>
+  </div>
+
+  <div class="card" style="overflow-x:auto;">
+    <table id="forecastTable">
+      <thead>
+        <tr>
+          <th>Hora</th>
+          <th>Viento (kn)</th>
+          <th>Rachas</th>
+          <th>Dir</th>
+          <th>Temp / Sens.</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- VISTA 2: SESIÓN GPS -->
+<div id="view-gps" class="view">
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong>Tracker GPS en Vivo</strong>
+      <span id="gpsStatus" style="font-size:0.8rem; color:var(--muted);">Listo</span>
+    </div>
+
+    <div class="grid-stats">
+      <div class="stat-box"><div class="stat-val" id="st-time">00:00</div><div class="stat-lbl">Tiempo</div></div>
+      <div class="stat-box"><div class="stat-val" id="st-dist">0.00</div><div class="stat-lbl">Distancia (km)</div></div>
+      <div class="stat-box"><div class="stat-val" id="st-speed">0.0</div><div class="stat-lbl">Velocidad (kn)</div></div>
+      <div class="stat-box"><div class="stat-val" id="st-max">0.0</div><div class="stat-lbl">Máxima (kn)</div></div>
+    </div>
+
+    <div class="controls-row">
+      <button id="btnStart" class="primary" style="flex:1; padding:12px;" onclick="toggleTracking()">▶ Empezar Sesión</button>
+      <button id="btnLock" style="display:none; padding:12px;" onclick="enableWaterLock()">🔒 Modo Agua</button>
+    </div>
+
+    <div id="map"></div>
+    <div class="alert-box">
+      💡 Tip: Llevá el celular en funda estanca. Activá el <b>Modo Agua</b> para evitar que las gotas pausen la grabación.
+    </div>
+  </div>
+</div>
+
+<!-- VISTA 3: MIS SESIONES -->
+<div id="view-history" class="view">
+  <div class="card">
+    <div class="controls-row" style="justify-content:space-between;">
+      <strong>Historial Local</strong>
+      <div>
+        <button onclick="exportAllJSON()">⬇ Backup JSON</button>
+        <button onclick="document.getElementById('importFile').click()">⬆ Importar</button>
+        <input type="file" id="importFile" style="display:none" accept=".json" onchange="importJSON(event)">
+      </div>
+    </div>
+    <div id="sessionsList"></div>
+  </div>
+</div>
+
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('forecast', this)">🌬️ Pronóstico</button>
+  <button class="tab-btn" onclick="switchTab('gps', this)">🛰️ Sesión GPS</button>
+  <button class="tab-btn" onclick="switchTab('history', this)">📊 Sesiones</button>
+</nav>
+
+<script>
+  let weatherData = null, chartInstance = null;
+  let tracking = false, watchId = null, timerId = null, wakeLock = null;
+  let trackPoints = [], startTime = null, totalDistKm = 0, maxSpeedKn = 0;
+  let map, polyline;
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('view-' + tab).classList.add('active');
+    btn.classList.add('active');
+    if (tab === 'gps' && !map) initMap();
+    if (tab === 'gps' && map) setTimeout(() => map.invalidateSize(), 200);
+    if (tab === 'history') renderSessions();
+  }
+
+  // --- PRONÓSTICO (OPEN-METEO) ---
+  async function loadForecast() {
+    const [lat, lon] = document.getElementById('spotSelect').value.split(',');
+    const model = document.getElementById('modelSelect').value;
+    const url = `https://open-meteo.com{lat}&longitude=${lon}&hourly=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timezone=auto&forecast_days=2&models=${model}`;
+    const res = await fetch(url);
+    weatherData = await res.json();
+    renderForecast();
+  }
+
+  function degToCompass(num) {
+    const val = Math.floor((num / 22.5) + 0.5);
+    const arr = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
+    return arr[(val % 16)];
+  }
+
+  function renderForecast() {
+    if (!weatherData) return;
+    const h = weatherData.hourly;
+    const minKn = parseFloat(document.getElementById('minKn').value) || 0;
+    const maxKn = parseFloat(document.getElementById('maxKn').value) || 99;
+    const tbody = document.querySelector('#forecastTable tbody');
+    tbody.innerHTML = '';
+
+    const nowIdx = Math.max(0, h.time.findIndex(t => new Date(t) >= new Date()) - 1);
+    const labels = [], winds = [], gusts = [];
+
+    for (let i = nowIdx; i < nowIdx + 24 && i < h.time.length; i++) {
+      const date = new Date(h.time[i]);
+      const hr = date.getHours().toString().padStart(2, '0') + ':00';
+      const w = Math.round(h.wind_speed_10m[i]);
+      const g = Math.round(h.wind_gusts_10m[i]);
+      const dir = degToCompass(h.wind_direction_10m[i]);
+      const temp = Math.round(h.temperature_2m[i]);
+      const feel = Math.round(h.apparent_temperature[i]);
+
