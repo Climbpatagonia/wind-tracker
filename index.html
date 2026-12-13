@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Windsurf - Kite - RGA · Pronóstico de Vientos y Mareas</title>
-<link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#11161d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -129,7 +129,9 @@
       align-items: center;
       justify-content: center;
       font-size: 1.5rem;
+      line-height: 1;
       border: 1px solid var(--border);
+      transition: transform 0.3s ease;
     }
     .wind-big { font-size: 3.2rem; font-weight: 800; line-height: 1; color: var(--text); }
     .wind-big small { font-size: 1rem; font-weight: 600; color: var(--muted); }
@@ -201,6 +203,7 @@
       white-space: nowrap;
     }
     td { padding: 9px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .kn-pill { display: inline-block; padding: 3px 9px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; }
 
     .tide-footer {
       display: flex;
@@ -368,13 +371,13 @@
         </div>
       </div>
       <div class="header-controls">
-        <select id="spotSelect" onchange="loadAll()">
+        <select id="spotSelect" onchange="onSpotOrModelChange()">
           <option value="-53.7877,-67.7095">Río Grande (costa)</option>
           <option value="-54.8019,-68.3030">Ushuaia (Canal Beagle)</option>
           <option value="-54.5108,-67.1955">Tolhuin (Lago Fagnano)</option>
           <option value="-53.6885,-67.8522">Cabo Domingo</option>
         </select>
-        <select id="modelSelect" onchange="loadAll()">
+        <select id="modelSelect" onchange="onSpotOrModelChange()">
           <option value="best_match">Automático</option>
           <option value="gem_seamless">GEM (Canadá)</option>
           <option value="ecmwf_ifs025">ECMWF 9 km</option>
@@ -429,7 +432,7 @@
           <div class="current-advice">
             <span id="windAdviceText">Cargando condiciones de navegación...</span>
             <label class="wind-threshold">Viento mínimo
-              <input id="minWind" type="number" min="0" max="50" value="15" onchange="renderCurrent()" /> kn
+              <input id="minWind" type="number" min="0" max="50" value="15" onchange="onMinWindChange()" /> kn
             </label>
           </div>
           <div id="windWindow"></div>
@@ -510,6 +513,7 @@
     let selectedDayIndex = 0;
 
     const LEARNING_STORAGE_KEY = "windtrack-sur-earg-learning-v1";
+    const MIN_WIND_STORAGE_KEY = "windtrack-sur-min-wind-kn";
     const LEARNING_MIN_SAMPLES = 100;
     const LEARNING_MIN_DAYS = 14;
     const LEARNING_MAX_SAMPLES = 2000;
@@ -525,6 +529,25 @@
     let totalDistance = 0;
     let currentSpeedKn = 0;
 
+    try {
+      const savedMinWind = localStorage.getItem(MIN_WIND_STORAGE_KEY);
+      if (savedMinWind && Number.isFinite(Number(savedMinWind))) {
+        document.getElementById("minWind").value = Number(savedMinWind);
+      }
+    } catch (_) {}
+
+    function onMinWindChange() {
+      try {
+        localStorage.setItem(MIN_WIND_STORAGE_KEY, document.getElementById("minWind").value);
+      } catch (_) {}
+      renderCurrent();
+    }
+
+    function onSpotOrModelChange() {
+      selectedDayIndex = 0;
+      loadAll();
+    }
+
     function spotName() {
       const select = document.getElementById("spotSelect");
       return select.options[select.selectedIndex].text;
@@ -539,6 +562,13 @@
       if (value === null || value === undefined || value === "") return null;
       const num = parseStationNumber(value);
       return Number.isFinite(num) ? num : null;
+    }
+
+    function parseForecastTimeMs(timeStr) {
+      if (!timeStr) return NaN;
+      if (/(?:Z|[+-]\d{2}:\d{2})$/.test(timeStr)) return Date.parse(timeStr);
+      const offsetSeconds = Number(forecast?.utc_offset_seconds || 0);
+      return Date.parse(`${timeStr}:00Z`) - offsetSeconds * 1000;
     }
 
     function degreesToCardinal(deg) {
@@ -663,7 +693,9 @@
 
       await Promise.all(requests);
       if (isRioGrande && stationObservation) recordLearningObservation();
+      renderLearningStatus();
       renderCurrent();
+
       if (isRioGrande && stationObservation) {
         document.getElementById("updateTime").textContent =
           `Estación EARG · ${stationObservation.stationTime}`;
@@ -757,13 +789,10 @@
 
     function nearestForecastHour(timestamp) {
       if (!forecast?.hourly?.time?.length) return -1;
-      const offsetSeconds = Number(forecast.utc_offset_seconds || 0);
       let nearestIndex = -1;
       let nearestDistance = Infinity;
       forecast.hourly.time.forEach((time, index) => {
-        const utcTime = /(?:Z|[+-]\d{2}:\d{2})$/.test(time)
-          ? Date.parse(time)
-          : Date.parse(`${time}:00Z`) - offsetSeconds * 1000;
+        const utcTime = parseForecastTimeMs(time);
         const distance = Math.abs(timestamp - utcTime);
         if (distance < nearestDistance) {
           nearestDistance = distance;
@@ -944,7 +973,7 @@
         const nowMs = Date.now();
         let nextIdx = -1;
         for (let i = 0; i < forecast.hourly.time.length; i++) {
-          const tMs = Date.parse(forecast.hourly.time[i]);
+          const tMs = parseForecastTimeMs(forecast.hourly.time[i]);
           const w = calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[i], calibration);
           if (tMs > nowMs && w >= minWind) {
             nextIdx = i;
@@ -952,10 +981,10 @@
           }
         }
         if (nextIdx >= 0) {
-          const dt = new Date(forecast.hourly.time[nextIdx]);
-          const isTomorrow = dt.getDate() !== new Date().getDate();
-          const dayPrefix = isTomorrow ? "mañana" : "hoy";
-          const hourStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          const todayKey = getTideDateTime(new Date()).dateKey;
+          const targetDayKey = forecast.hourly.time[nextIdx].slice(0, 10);
+          const hourStr = forecast.hourly.time[nextIdx].slice(11, 16);
+          const dayPrefix = targetDayKey === todayKey ? "hoy" : targetDayKey;
           const nextWind = Math.round(calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[nextIdx], calibration));
           const nextDir = degreesToCardinal(forecast.hourly.wind_direction_10m[nextIdx]);
           windowEl.textContent = `Próxima ventana: ${dayPrefix} ${hourStr} h · ${nextWind} kn ${nextDir}`;
@@ -986,11 +1015,13 @@
           count++;
         }
         const avgW = Math.round(sumW / Math.max(1, count));
-        const pillCls = avgW >= 14 ? "wind-green" : "";
+        const pillStyle = avgW >= 14
+          ? "background:#86efac;color:#14532d;"
+          : "background:#e2e8f0;color:#334155;";
         return `
           <div class="airport-period">
             <strong>${h1}–${h2} h</strong> cambiando a
-            <span class="kn-pill ${pillCls}" style="${pillCls ? 'background:#86efac;color:#14532d;' : 'background:#e2e8f0;color:#334155;'}">${avgW} kn</span>
+            <span class="kn-pill" style="${pillStyle}">${avgW} kn</span>
             <span>➤ ${degreesToCardinal(dir)}</span>
           </div>`;
       }).join("");
@@ -1426,16 +1457,16 @@
       if (document.getElementById("view-forecast").classList.contains("active")) drawTideChart();
     });
 
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
     renderLearningStatus();
     initSessionMap();
     loadAll();
     setInterval(refreshStationObservation, 300000);
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(err => console.error("SW error:", err));
-      });
-    }
   </script>
 </body>
 </html>
-
