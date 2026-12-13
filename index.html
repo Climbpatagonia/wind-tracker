@@ -4,9 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>WindTrack Sur · Pronóstico de Vientos y Mareas</title>
-  <link rel="stylesheet" href="https://unpkg.com" />
-  <script src="https://unpkg.com"></script>
-  <script src="https://jsdelivr.net"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
       --header-bg: #11161d;
@@ -21,75 +19,181 @@
       --danger: #dc2626;
       --border: #e2e8f0;
     }
+
     body.dark {
-      --bg: #0f172a; --card: #1e293b; --subcard: #0f172a;
-      --text: #f8fafc; --muted: #94a3b8; --border: #334155;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --subcard: #0f172a;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
     }
+
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); transition: background 0.2s; }
 
-    /* HEADER & NAV */
     header { background: var(--header-bg); color: #fff; padding: 14px 16px 10px; }
-    .top-bar { max-width: 960px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+    .top-bar {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+    }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .logo-circle { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #f59e0b, #d97706); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: #111; font-weight: bold; }
+    .logo-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      color: #111;
+      font-weight: bold;
+    }
     .brand h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.5px; }
     .brand span { font-size: 0.72rem; color: #94a3b8; display: block; text-transform: uppercase; }
     .header-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .header-controls select, .icon-btn {
-      background: #1e2530; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 7px 10px; font-size: 0.85rem; cursor: pointer;
+      background: #1e2530;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
     }
-    .nav-pills { max-width: 960px; margin: 12px auto 0; display: flex; gap: 8px; overflow-x: auto; }
+    .nav-pills {
+      max-width: 960px;
+      margin: 12px auto 0;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+    }
     .pill {
-      padding: 8px 22px; border-radius: 20px; border: none; background: #1e2530; color: #cbd5e1;
-      font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: 0.2s;
+      padding: 8px 22px;
+      border-radius: 20px;
+      border: none;
+      background: #1e2530;
+      color: #cbd5e1;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: 0.2s;
     }
     .pill.active { background: var(--accent); color: #11161d; }
 
-    /* CONTAINER & CARDS */
     main { max-width: 960px; margin: 16px auto; padding: 0 14px 40px; }
     .view { display: none; }
     .view.active { display: block; }
-    .card { background: var(--card); border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 1px solid var(--border); }
-    .card-title { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      border: 1px solid var(--border);
+    }
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
 
-    /* HERO CURRENT WIND */
     .hero-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: center; }
     @media (max-width: 680px) { .hero-grid { grid-template-columns: 1fr; } }
     .wind-main { display: flex; align-items: center; gap: 16px; }
-    .dir-circle { width: 54px; height: 54px; border-radius: 50%; background: var(--subcard); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; border: 1px solid var(--border); }
+    .dir-circle {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--subcard);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      border: 1px solid var(--border);
+    }
     .wind-big { font-size: 3.2rem; font-weight: 800; line-height: 1; }
     .wind-big small { font-size: 1rem; font-weight: 600; color: var(--muted); }
     .wind-sub { font-size: 0.88rem; color: var(--muted); margin-top: 4px; }
     .metrics-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .m-box { background: var(--subcard); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); }
+    .m-box {
+      background: var(--subcard);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
     .m-box span { font-size: 0.75rem; color: var(--muted); display: block; }
     .m-box strong { font-size: 1.15rem; display: block; margin-top: 2px; }
 
     .status-banner {
-      margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--subcard);
-      border-left: 4px solid var(--accent); font-size: 0.9rem; line-height: 1.4;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--subcard);
+      border-left: 4px solid var(--accent);
+      font-size: 0.9rem;
+      line-height: 1.4;
     }
     .status-banner.good { border-left-color: var(--good); background: rgba(22, 163, 74, 0.08); }
 
-    /* SETTINGS BAR */
-    .filter-bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 0.85rem; margin-bottom: 12px; }
-    .filter-bar input { width: 58px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--subcard); color: var(--text); font-weight: bold; }
+    .filter-bar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+    }
+    .filter-bar input {
+      width: 58px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--subcard);
+      color: var(--text);
+      font-weight: bold;
+    }
 
-    /* TABLE */
+    .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th { text-align: left; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; padding: 8px; border-bottom: 1px solid var(--border); }
-    td { padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th {
+      text-align: left;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td { padding: 9px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     .kn-pill { display: inline-block; padding: 3px 9px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; }
     .kn-low { background: #e2e8f0; color: #334155; }
     .kn-good { background: #86efac; color: #14532d; }
     .kn-high { background: #fca5a5; color: #7f1d1d; }
 
-    /* TIDE SUMMARY */
-    .tide-footer { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 0.83rem; color: var(--muted); }
+    .tide-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
     .tide-footer b { color: var(--text); }
+    #tideChart { width: 100%; display: block; }
 
-    /* GPS & MAP */
     .gps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
     @media (max-width: 600px) { .gps-grid { grid-template-columns: repeat(2, 1fr); } }
     .btn-action { padding: 11px 18px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; font-size: 0.92rem; }
@@ -97,89 +201,469 @@
     .btn-stop { background: var(--danger); color: #fff; }
     .btn-sec { background: var(--subcard); color: var(--text); border: 1px solid var(--border); }
     #map, #spotMap { height: 320px; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px; z-index: 1; }
+
     #waterLockOverlay {
-      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.96); color: #fff; z-index: 9999;
-      flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px;
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.96);
+      color: #fff;
+      z-index: 9999;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
     }
   </style>
 </head>
 <body>
-
-<header>
-  <div class="top-bar">
-    <div class="brand">
-      <div class="logo-circle">⛵</div>
-      <div>
-        <h1>WINDTRACK SUR</h1>
-        <span>Pronóstico de vientos y mareas</span>
+  <header>
+    <div class="top-bar">
+      <div class="brand">
+        <div class="logo-circle">⛵</div>
+        <div>
+          <h1>WINDTRACK SUR</h1>
+          <span>Pronóstico de vientos y mareas</span>
+        </div>
+      </div>
+      <div class="header-controls">
+        <select id="spotSelect" onchange="loadAll()">
+          <option value="-53.7877,-67.7095">Río Grande (costa)</option>
+          <option value="-54.8019,-68.3030">Ushuaia (Canal Beagle)</option>
+          <option value="-54.5108,-67.1955">Tolhuin (Lago Fagnano)</option>
+          <option value="-53.6885,-67.8522">Cabo Domingo</option>
+        </select>
+        <select id="modelSelect" onchange="loadAll()">
+          <option value="best_match">Automático</option>
+          <option value="gem_seamless">GEM (Canadá)</option>
+          <option value="ecmwf_ifs025">ECMWF 9 km</option>
+          <option value="gfs_seamless">GFS</option>
+          <option value="icon_seamless">ICON (Alemania)</option>
+        </select>
+        <button class="icon-btn" onclick="document.body.classList.toggle('dark')" title="Cambiar tema">☾</button>
+        <button class="icon-btn" onclick="loadAll()" title="Actualizar">↻</button>
       </div>
     </div>
-    <div class="header-controls">
-      <select id="spotSelect" onchange="loadAll()">
-        <option value="-53.7877,-67.7095">Río Grande (costa)</option>
-        <option value="-54.8019,-68.3030">Ushuaia (Canal Beagle)</option>
-        <option value="-54.5108,-67.1955">Tolhuin (Lago Fagnano)</option>
-        <option value="-53.6885,-67.8522">Cabo Domingo</option>
-      </select>
-      <select id="modelSelect" onchange="loadAll()">
-        <option value="best_match">Automático</option>
-        <option value="gem_seamless">GEM (Canadá)</option>
-        <option value="ecmwf_ifs025">ECMWF 9 km</option>
-        <option value="gfs_seamless">GFS</option>
-        <option value="icon_seamless">ICON (Alemania)</option>
-      </select>
-      <button class="icon-btn" onclick="document.body.classList.toggle('dark')" title="Cambiar tema">☾</button>
-      <button class="icon-btn" onclick="loadAll()" title="Actualizar">↻</button>
-    </div>
+    <nav class="nav-pills">
+      <button class="pill active" onclick="switchTab('forecast', this)">Pronóstico</button>
+      <button class="pill" onclick="switchTab('map', this)">Mapa</button>
+      <button class="pill" onclick="switchTab('session', this)">Sesión GPS</button>
+    </nav>
+  </header>
+
+  <div id="waterLockOverlay">
+    <div style="font-size:3rem;">🔒</div>
+    <h2>Modo Agua Activo</h2>
+    <p style="color:#94a3b8; max-width:280px;">Pantalla bloqueada contra gotas de agua. El GPS sigue registrando tu recorrido.</p>
+    <div id="lockStats" style="font-size:1.6rem; font-weight:800; color:#f59e0b; margin:18px 0;">0.0 kn · 0.00 km</div>
+    <button id="unlockBtn" class="btn-action" style="background:#f59e0b; color:#111;">Mantener 2s para desbloquear</button>
   </div>
-  <nav class="nav-pills">
-    <button class="pill active" onclick="switchTab('forecast', this)">Pronóstico</button>
-    <button class="pill" onclick="switchTab('map', this)">Mapa</button>
-    <button class="pill" onclick="switchTab('session', this)">Sesión GPS</button>
-  </nav>
-</header>
 
-<div id="waterLockOverlay">
-  <div style="font-size:3rem;">🔒</div>
-  <h2>Modo Agua Activo</h2>
-  <p style="color:#94a3b8; max-width:280px;">Pantalla bloqueada contra gotas de agua. El GPS sigue registrando tu recorrido.</p>
-  <div id="lockStats" style="font-size:1.6rem; font-weight:800; color:#f59e0b; margin:18px 0;">0.0 kn · 0.00 km</div>
-  <button id="unlockBtn" class="btn-action" style="background:#f59e0b; color:#111;">Mantener 2s para desbloquear</button>
-</div>
-
-<main>
-  <!-- PESTAÑA 1: PRONÓSTICO -->
-  <div id="view-forecast" class="view active">
-    <div class="card">
-      <div class="card-title">
-        <span id="nowTitle">AHORA · RÍO GRANDE (COSTA)</span>
-        <span id="updateTime" style="font-weight:400;">Actualizando...</span>
-      </div>
-      <div class="hero-grid">
-        <div class="wind-main">
-          <div class="dir-circle" id="nowArrow">➤</div>
-          <div>
-            <div class="wind-big"><span id="nowWind">--</span> <small>kn</small></div>
-            <div class="wind-sub" id="nowDetails">rachas -- kn · --</div>
+  <main>
+    <div id="view-forecast" class="view active">
+      <div class="card">
+        <div class="card-title">
+          <span id="nowTitle">AHORA · RÍO GRANDE (COSTA)</span>
+          <span id="updateTime" style="font-weight:400;">Actualizando...</span>
+        </div>
+        <div class="hero-grid">
+          <div class="wind-main">
+            <div class="dir-circle" id="nowArrow">➤</div>
+            <div>
+              <div class="wind-big"><span id="nowWind">--</span> <small>kn</small></div>
+              <div class="wind-sub" id="nowDetails">rachas -- kn · --</div>
+            </div>
+          </div>
+          <div class="metrics-boxes">
+            <div class="m-box"><span>Temperatura</span><strong id="nowTemp">--°</strong></div>
+            <div class="m-box"><span>Sensación térmica</span><strong id="nowFeel">--°</strong></div>
+            <div class="m-box"><span>Marea est.</span><strong id="nowTide">-- m</strong></div>
           </div>
         </div>
-        <div class="metrics-boxes">
-          <div class="m-box"><span>Temperatura</span><strong id="nowTemp">--°</strong></div>
-          <div class="m-box"><span>Sensación térmica</span><strong id="nowFeel">--°</strong></div>
-          <div class="m-box"><span>Marea est.</span><strong id="nowTide">-- m</strong></div>
+        <div id="windAdvice" class="status-banner">Cargando condiciones de navegación...</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>MAREA · HOY (ESTIMACIÓN ARMÓNICA LOCAL)</span></div>
+        <canvas id="tideChart" height="95"></canvas>
+        <div class="tide-footer" id="tideSummary"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>PRONÓSTICO HORARIO (PRÓXIMAS 24H)</span></div>
+        <div class="filter-bar">
+          <label>Viento mínimo: <input id="minWind" type="number" min="0" max="50" value="0" onchange="renderForecast()" /> kn</label>
+          <span id="forecastCount"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Hora</th><th>Viento</th><th>Rachas</th><th>Dirección</th><th>Precipitación</th></tr>
+            </thead>
+            <tbody id="forecastBody"></tbody>
+          </table>
         </div>
       </div>
-      <div id="windAdvice" class="status-banner">Cargando condiciones de navegación...</div>
     </div>
 
-    <!-- GRÁFICO DE MAREA -->
-    <div class="card">
-      <div class="card-title"><span>MAREA · HOY (ESTIMACIÓN ARMÓNICA LOCAL)</span></div>
-      <canvas id="tideChart" height="95"></canvas>
-      <div class="tide-footer" id="tideSummary"></div>
+    <div id="view-map" class="view">
+      <div class="card">
+        <div class="card-title"><span id="mapTitle">MAPA DEL SPOT</span></div>
+        <div id="spotMap"></div>
+      </div>
     </div>
 
-    <!-- PRONÓSTICO HORARIO -->
-    <div class="card">
-      <div class="card-title"><span>PRONÓSTICO HORARIO (PRÓXIMAS 24H)</span></div>
-      <div class="filter-bar">
+    <div id="view-session" class="view">
+      <div class="card">
+        <div class="card-title"><span>SESIÓN GPS</span></div>
+        <div class="gps-grid">
+          <div class="m-box"><span>Velocidad</span><strong id="gpsSpeed">0.0 kn</strong></div>
+          <div class="m-box"><span>Distancia</span><strong id="gpsDistance">0.00 km</strong></div>
+          <div class="m-box"><span>Duración</span><strong id="gpsTime">00:00:00</strong></div>
+          <div class="m-box"><span>Estado GPS</span><strong id="gpsStatus">Inactivo</strong></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-action btn-start" onclick="startSession()">Iniciar</button>
+          <button class="btn-action btn-stop" onclick="stopSession()">Detener</button>
+          <button class="btn-action btn-sec" onclick="toggleWaterLock()">Modo agua</button>
+        </div>
+        <div id="map"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let forecast = null;
+    let spotMap = null;
+    let sessionMap = null;
+    let sessionMarker = null;
+    let sessionLine = null;
+    let watchId = null;
+    let sessionPoints = [];
+    let sessionStart = null;
+    let sessionTimer = null;
+    let totalDistance = 0;
+    let currentSpeedKn = 0;
+
+    function spotName() {
+      const select = document.getElementById("spotSelect");
+      return select.options[select.selectedIndex].text;
+    }
+
+    function switchTab(name, button) {
+      document.querySelectorAll(".view").forEach(view => view.classList.remove("active"));
+      document.querySelectorAll(".pill").forEach(pill => pill.classList.remove("active"));
+      document.getElementById(`view-${name}`).classList.add("active");
+      button.classList.add("active");
+      if (name === "map") initSpotMap();
+      if (name === "session") initSessionMap();
+    }
+
+    async function loadAll() {
+      const [lat, lon] = document.getElementById("spotSelect").value.split(",");
+      const model = document.getElementById("modelSelect").value;
+      const name = spotName();
+      document.getElementById("nowTitle").textContent = `AHORA · ${name.toUpperCase()}`;
+      document.getElementById("updateTime").textContent = "Actualizando...";
+      document.getElementById("mapTitle").textContent = `MAPA DEL SPOT · ${name.toUpperCase()}`;
+
+      const params = new URLSearchParams({
+        latitude: lat,
+        longitude: lon,
+        current: "temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+        hourly: "temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation",
+        timezone: "auto",
+        wind_speed_unit: "kn",
+        models: model
+      });
+
+      try {
+        const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+        if (!response.ok) throw new Error("No se pudo obtener el pronóstico");
+        forecast = await response.json();
+        renderCurrent();
+        renderForecast();
+        drawTideChart();
+        document.getElementById("updateTime").textContent =
+          `Actualizado ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      } catch (error) {
+        document.getElementById("updateTime").textContent = "Sin conexión";
+        document.getElementById("windAdvice").textContent = "No fue posible cargar el pronóstico. Comprueba tu conexión e intenta nuevamente.";
+      }
+
+      if (spotMap) {
+        const position = [Number(lat), Number(lon)];
+        spotMap.setView(position, 11);
+        spotMap.eachLayer(layer => {
+          if (layer instanceof L.Marker) spotMap.removeLayer(layer);
+        });
+        L.marker(position).addTo(spotMap).bindPopup(name);
+      }
+    }
+
+    function renderCurrent() {
+      if (!forecast || !forecast.current) return;
+      const current = forecast.current;
+      const wind = Number(current.wind_speed_10m);
+      const gust = Number(current.wind_gusts_10m);
+      const direction = windDirection(current.wind_direction_10m);
+
+      document.getElementById("nowWind").textContent = wind.toFixed(1);
+      document.getElementById("nowDetails").textContent =
+        `rachas ${gust.toFixed(1)} kn · ${direction}`;
+      document.getElementById("nowTemp").textContent = `${Math.round(current.temperature_2m)}°`;
+      document.getElementById("nowFeel").textContent = `${Math.round(current.apparent_temperature)}°`;
+      document.getElementById("nowArrow").style.transform =
+        `rotate(${current.wind_direction_10m + 90}deg)`;
+
+      const advice = document.getElementById("windAdvice");
+      if (wind < 8) {
+        advice.textContent = "Viento suave. Condiciones adecuadas para navegación recreativa.";
+        advice.className = "status-banner good";
+      } else if (wind < 18) {
+        advice.textContent = "Viento moderado. Revisa la ropa térmica y mantén margen de seguridad.";
+        advice.className = "status-banner";
+      } else {
+        advice.textContent = "Viento fuerte. Valora cancelar la salida y revisar el parte marítimo.";
+        advice.className = "status-banner";
+      }
+
+      const tide = estimateTide(new Date());
+      document.getElementById("nowTide").textContent = `${tide.toFixed(2)} m`;
+    }
+
+    function renderForecast() {
+      if (!forecast || !forecast.hourly) return;
+      const minWind = Number(document.getElementById("minWind").value || 0);
+      const now = Date.now();
+      let shown = 0;
+      const rows = [];
+
+      for (let i = 0; i < forecast.hourly.time.length && rows.length < 24; i++) {
+        const date = new Date(forecast.hourly.time[i]);
+        if (date.getTime() < now - 30 * 60 * 1000) continue;
+        const wind = Number(forecast.hourly.wind_speed_10m[i]);
+        if (wind < minWind) continue;
+        const gust = Number(forecast.hourly.wind_gusts_10m[i]);
+        const rain = Number(forecast.hourly.precipitation[i] || 0);
+        const direction = windDirection(forecast.hourly.wind_direction_10m[i]);
+        const windClass = wind >= 18 ? "kn-high" : wind >= 8 ? "kn-good" : "kn-low";
+        rows.push(`
+          <tr>
+            <td>${date.toLocaleDateString([], { weekday: "short", day: "2-digit" })} · ${date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td>
+            <td><span class="kn-pill ${windClass}">${wind.toFixed(1)} kn</span></td>
+            <td>${gust.toFixed(1)} kn</td>
+            <td>${direction} · ${Math.round(forecast.hourly.wind_direction_10m[i])}°</td>
+            <td>${rain.toFixed(1)} mm</td>
+          </tr>
+        `);
+        shown++;
+      }
+
+      document.getElementById("forecastBody").innerHTML = rows.join("") ||
+        '<tr><td colspan="5">No hay horas que cumplan el filtro.</td></tr>';
+      document.getElementById("forecastCount").textContent = `${shown} horas mostradas`;
+    }
+
+    function windDirection(degrees) {
+      const directions = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+      return directions[Math.round(degrees / 45) % 8];
+    }
+
+    function estimateTide(date) {
+      const start = new Date(date);
+      start.setHours(0, 0, 0, 0);
+      const hours = (date - start) / 3600000;
+      const first = 0.95 * Math.sin((2 * Math.PI * (hours - 1.2)) / 12.42);
+      const second = 0.28 * Math.sin((2 * Math.PI * (hours - 0.3)) / 6.21);
+      return 1.45 + first + second;
+    }
+
+    function drawTideChart() {
+      const canvas = document.getElementById("tideChart");
+      const context = canvas.getContext("2d");
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = rect.width * ratio;
+      canvas.height = 95 * ratio;
+      context.scale(ratio, ratio);
+
+      const width = rect.width;
+      const height = 95;
+      const values = [];
+      const now = new Date();
+      for (let hour = 0; hour <= 24; hour++) {
+        const date = new Date(now);
+        date.setHours(hour, 0, 0, 0);
+        values.push(estimateTide(date));
+      }
+      const min = 0;
+      const max = 3;
+
+      context.clearRect(0, 0, width, height);
+      context.strokeStyle = getComputedStyle(document.body).getPropertyValue("--border").trim();
+      context.fillStyle = getComputedStyle(document.body).getPropertyValue("--muted").trim();
+      context.lineWidth = 1;
+      context.font = "11px sans-serif";
+
+      for (let i = 0; i <= 4; i++) {
+        const y = 10 + i * ((height - 28) / 4);
+        context.beginPath();
+        context.moveTo(24, y);
+        context.lineTo(width - 8, y);
+        context.stroke();
+      }
+
+      context.strokeStyle = "#0284c7";
+      context.lineWidth = 2.5;
+      context.beginPath();
+      values.forEach((value, index) => {
+        const x = 24 + (index / 24) * (width - 32);
+        const y = height - 18 - ((value - min) / (max - min)) * (height - 28);
+        index ? context.lineTo(x, y) : context.moveTo(x, y);
+      });
+      context.stroke();
+
+      for (let hour = 0; hour <= 24; hour += 6) {
+        const x = 24 + (hour / 24) * (width - 32);
+        context.fillText(`${String(hour).padStart(2, "0")}:00`, x - 12, height - 3);
+      }
+
+      const current = estimateTide(new Date());
+      document.getElementById("tideSummary").innerHTML =
+        `<span>Marea actual: <b>${current.toFixed(2)} m</b></span>` +
+        `<span>Escala estimada: <b>${Math.min(...values).toFixed(2)}–${Math.max(...values).toFixed(2)} m</b></span>` +
+        `<span>Datos armónicos aproximados</span>`;
+    }
+
+    function initSpotMap() {
+      if (spotMap) {
+        spotMap.invalidateSize();
+        return;
+      }
+      const [lat, lon] = document.getElementById("spotSelect").value.split(",");
+      spotMap = L.map("spotMap").setView([lat, lon], 11);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(spotMap);
+      L.marker([lat, lon]).addTo(spotMap).bindPopup(spotName());
+    }
+
+    function initSessionMap() {
+      if (sessionMap) {
+        sessionMap.invalidateSize();
+        return;
+      }
+      const [lat, lon] = document.getElementById("spotSelect").value.split(",");
+      sessionMap = L.map("map").setView([lat, lon], 10);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(sessionMap);
+      sessionLine = L.polyline([], { color: "#f59e0b", weight: 4 }).addTo(sessionMap);
+    }
+
+    function startSession() {
+      if (!navigator.geolocation) {
+        document.getElementById("gpsStatus").textContent = "No disponible";
+        return;
+      }
+      if (watchId !== null) return;
+      sessionPoints = [];
+      totalDistance = 0;
+      sessionStart = Date.now();
+      sessionLine.setLatLngs([]);
+      document.getElementById("gpsStatus").textContent = "Buscando señal";
+      document.getElementById("gpsTime").textContent = "00:00:00";
+
+      watchId = navigator.geolocation.watchPosition(position => {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        const point = [lat, lon];
+        document.getElementById("gpsStatus").textContent = "GPS activo";
+        currentSpeedKn = position.coords.speed ? position.coords.speed * 1.94384 : 0;
+        document.getElementById("gpsSpeed").textContent = `${currentSpeedKn.toFixed(1)} kn`;
+        document.getElementById("lockStats").textContent =
+          `${currentSpeedKn.toFixed(1)} kn · ${totalDistance.toFixed(2)} km`;
+
+        if (sessionPoints.length) {
+          totalDistance += haversineDistance(sessionPoints[sessionPoints.length - 1], point);
+          document.getElementById("gpsDistance").textContent = `${totalDistance.toFixed(2)} km`;
+          document.getElementById("lockStats").textContent =
+            `${currentSpeedKn.toFixed(1)} kn · ${totalDistance.toFixed(2)} km`;
+        }
+
+        sessionPoints.push(point);
+        sessionLine.addLatLng(point);
+        if (!sessionMarker) {
+          sessionMarker = L.circleMarker(point, {
+            radius: 7,
+            color: "#ffffff",
+            fillColor: "#16a34a",
+            fillOpacity: 1,
+            weight: 2
+          }).addTo(sessionMap);
+        } else {
+          sessionMarker.setLatLng(point);
+        }
+        sessionMap.setView(point, Math.max(sessionMap.getZoom(), 14));
+      }, error => {
+        document.getElementById("gpsStatus").textContent =
+          error.code === 1 ? "Permiso denegado" : "Señal perdida";
+      }, { enableHighAccuracy: true, maximumAge: 1000 });
+
+      sessionTimer = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - sessionStart) / 1000);
+        const hours = String(Math.floor(elapsed / 3600)).padStart(2, "0");
+        const minutes = String(Math.floor((elapsed % 3600) / 60)).padStart(2, "0");
+        const seconds = String(elapsed % 60).padStart(2, "0");
+        document.getElementById("gpsTime").textContent = `${hours}:${minutes}:${seconds}`;
+      }, 1000);
+    }
+
+    function stopSession() {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      clearInterval(sessionTimer);
+      document.getElementById("gpsStatus").textContent = "Detenido";
+    }
+
+    function haversineDistance(a, b) {
+      const earthRadius = 6371;
+      const toRadians = degrees => degrees * Math.PI / 180;
+      const dLat = toRadians(b[0] - a[0]);
+      const dLon = toRadians(b[1] - a[1]);
+      const lat1 = toRadians(a[0]);
+      const lat2 = toRadians(b[0]);
+      const value =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+      return earthRadius * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+    }
+
+    function toggleWaterLock() {
+      const overlay = document.getElementById("waterLockOverlay");
+      overlay.style.display = "flex";
+    }
+
+    const unlockButton = document.getElementById("unlockBtn");
+    let unlockTimer = null;
+    unlockButton.addEventListener("pointerdown", () => {
+      unlockTimer = setTimeout(() => {
+        document.getElementById("waterLockOverlay").style.display = "none";
+      }, 2000);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(eventName => {
+      unlockButton.addEventListener(eventName, () => clearTimeout(unlockTimer));
+    });
+
+    window.addEventListener("resize", () => {
+      if (document.getElementById("view-forecast").classList.contains("active")) drawTideChart();
+    });
+
+    initSessionMap();
+    loadAll();
+  </script>
+</body>
+</html>
