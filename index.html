@@ -403,40 +403,7 @@
       <button class="pill" onclick="switchTab('map', this)">Mapa</button>
       <button class="pill" onclick="switchTab('session', this)">Sesión GPS</button>
     </nav>
-  </header>
-  
-    <div class="top-bar">
-      <div class="brand">
-        <div class="logo-circle">⛵</div>
-        <div>
-          <h1>WINDSURF USHUAIA</h1>
-          <span>Pronóstico de vientos y mareas</span>
-        </div>
-      </div>
-      <div class="header-controls">
-        <select id="spotSelect" onchange="loadAll()">
-          <option value="-53.7877,-67.7095">Río Grande (costa)</option>
-          <option value="-54.8019,-68.3030">Ushuaia (Canal Beagle)</option>
-          <option value="-54.5108,-67.1955">Tolhuin (Lago Fagnano)</option>
-          <option value="-53.6885,-67.8522">Cabo Domingo</option>
-        </select>
-        <select id="modelSelect" onchange="loadAll()">
-          <option value="best_match">Automático</option>
-          <option value="gem_seamless">GEM (Canadá)</option>
-          <option value="ecmwf_ifs025">ECMWF 9 km</option>
-          <option value="gfs_seamless">GFS</option>
-          <option value="icon_seamless">ICON (Alemania)</option>
-        </select>
-        <button class="icon-btn" onclick="document.body.classList.toggle('dark')" title="Cambiar tema">☾</button>
-        <button class="icon-btn" onclick="loadAll()" title="Actualizar">↻</button>
-      </div>
-    </div>
-    <nav class="nav-pills">
-      <button class="pill active" onclick="switchTab('forecast', this)">Pronóstico</button>
-      <button class="pill" onclick="switchTab('map', this)">Mapa</button>
-      <button class="pill" onclick="switchTab('session', this)">Sesión GPS</button>
-    </nav>
-  </header>
+ 
 
   <div id="waterLockOverlay">
     <div style="font-size:3rem;">🔒</div>
