@@ -435,6 +435,9 @@
           </div>
         </div>
         <div class="current-observation" id="observationDetails">Esperando observación meteorológica...</div>
+        <div class="current-observation" id="learningStatus">
+          Aprendizaje EARG local: se necesitan 100 muestras horarias de al menos 14 días.
+        </div>
         <div id="windAdvice" class="status-banner">
           <div class="current-advice">
             <span id="windAdviceText">Cargando condiciones de navegación...</span>
@@ -513,6 +516,14 @@
     let forecast = null;
     let stationObservation = null;
     let tideTable = null;
+    let learningSamples = null;
+    let learningStorageError = null;
+    let stationPollInFlight = false;
+    let stationFetchError = null;
+    const LEARNING_STORAGE_KEY = "windtrack-sur-earg-learning-v1";
+    const LEARNING_MIN_SAMPLES = 100;
+    const LEARNING_MIN_DAYS = 14;
+    const LEARNING_MAX_SAMPLES = 2000;
     let spotMap = null;
     let sessionMap = null;
     let sessionMarker = null;
@@ -552,7 +563,7 @@
         latitude: lat,
         longitude: lon,
         current: "temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
-        hourly: "temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation",
+        hourly: "temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation",
         timezone: "auto",
         wind_speed_unit: "kn",
         models: model
@@ -610,23 +621,14 @@
 
       if (isRioGrande) {
         requests.push(
-          fetch("https://earg-weather-proxy.onrender.com/weather-view", { cache: "no-store" })
-            .then(response => {
-              if (!response.ok) throw new Error(`Estación EARG: HTTP ${response.status}`);
-              return response.json();
-            })
-            .then(data => {
-              stationObservation = {
-                temperature: parseStationNumber(data.temperature),
-                feelsLike: parseStationNumber(data.feelsLike),
-                windSpeedKnots: parseStationNumber(data.windSpeed) / 1.852,
-                windGustKnots: parseStationNumber(data.windGust) / 1.852,
-                windDirection: String(data.windDirection),
-                stationTime: String(data.stationTime)
-              };
+          fetchStationObservation()
+            .then(observation => {
+              stationObservation = observation;
+              stationFetchError = null;
             })
             .catch(error => {
               stationObservation = null;
+              stationFetchError = error.message;
               console.error(error);
             })
         );
@@ -635,6 +637,7 @@
       }
 
       await Promise.all(requests);
+      if (isRioGrande && stationObservation) recordLearningObservation();
       renderCurrent();
       if (isRioGrande && stationObservation) {
         document.getElementById("updateTime").textContent =
@@ -658,9 +661,203 @@
       }
     }
 
+    async function fetchStationObservation() {
+      const response = await fetch("https://earg-weather-proxy.onrender.com/weather-view", { cache: "no-store" });
+      if (!response.ok) throw new Error(`Estación EARG: HTTP ${response.status}`);
+      const data = await response.json();
+      if (!data.stationTime || !String(data.windDirection).trim()) {
+        throw new Error("La respuesta de EARG no incluye hora o dirección del viento");
+      }
+      return {
+        temperature: parseStationNumber(data.temperature),
+        feelsLike: parseStationNumber(data.feelsLike),
+        windSpeedKnots: parseStationNumber(data.windSpeed) / 1.852,
+        windGustKnots: parseStationNumber(data.windGust) / 1.852,
+        windDirection: String(data.windDirection),
+        rainMm: parseOptionalStationNumber(data.rain ?? data.precipitation),
+        stationTime: String(data.stationTime),
+        fetchedAt: new Date().toISOString()
+      };
+    }
+
+    async function refreshStationObservation() {
+      if (stationPollInFlight || document.getElementById("spotSelect").value !== "-53.7877,-67.7095") return;
+      stationPollInFlight = true;
+      try {
+        stationObservation = await fetchStationObservation();
+        stationFetchError = null;
+        recordLearningObservation();
+        renderCurrent();
+        document.getElementById("updateTime").textContent =
+          `Estación EARG · ${stationObservation.stationTime}`;
+      } catch (error) {
+        stationFetchError = error.message;
+        renderLearningStatus();
+        renderCurrent();
+        console.error(error);
+      } finally {
+        stationPollInFlight = false;
+      }
+    }
+
+    function getLearningSamples() {
+      if (learningSamples !== null) return learningSamples;
+      try {
+        const stored = localStorage.getItem(LEARNING_STORAGE_KEY);
+        const parsed = stored ? JSON.parse(stored) : [];
+        if (!Array.isArray(parsed)) throw new Error("El historial local no es una lista válida");
+        const cutoff = Date.now() - 60 * 86400000;
+        learningSamples = parsed.filter(sample =>
+          sample && typeof sample.bucketKey === "string" &&
+          typeof sample.modelId === "string" &&
+          Date.parse(sample.capturedAt) >= cutoff
+        ).slice(-LEARNING_MAX_SAMPLES);
+      } catch (error) {
+        learningStorageError = `No se pudo leer el historial local: ${error.message}`;
+        learningSamples = [];
+        console.error(error);
+      }
+      return learningSamples;
+    }
+
+    function persistLearningSamples() {
+      try {
+        localStorage.setItem(LEARNING_STORAGE_KEY, JSON.stringify(learningSamples));
+        learningStorageError = null;
+      } catch (error) {
+        learningStorageError = `No se pudo guardar el aprendizaje local: ${error.message}`;
+        console.error(error);
+      }
+    }
+
+    function nearestForecastHour(timestamp) {
+      if (!forecast?.hourly?.time?.length) return -1;
+      const offsetSeconds = Number(forecast.utc_offset_seconds || 0);
+      let nearestIndex = -1;
+      let nearestDistance = Infinity;
+      forecast.hourly.time.forEach((time, index) => {
+        const utcTime = /(?:Z|[+-]\d{2}:\d{2})$/.test(time)
+          ? Date.parse(time)
+          : Date.parse(`${time}:00Z`) - offsetSeconds * 1000;
+        const distance = Math.abs(timestamp - utcTime);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearestIndex = index;
+        }
+      });
+      return nearestDistance <= 35 * 60000 ? nearestIndex : -1;
+    }
+
+    function recordLearningObservation() {
+      if (!stationObservation || !forecast?.hourly) return;
+      const capturedAt = Date.parse(stationObservation.fetchedAt);
+      const index = nearestForecastHour(capturedAt);
+      if (index < 0) return;
+
+      const time = forecast.hourly.time[index];
+      const actual = {
+        temperature: stationObservation.temperature,
+        feelsLike: stationObservation.feelsLike,
+        windSpeedKnots: stationObservation.windSpeedKnots,
+        windGustKnots: stationObservation.windGustKnots,
+        rainMm: stationObservation.rainMm
+      };
+      const predicted = {
+        temperature: Number(forecast.hourly.temperature_2m[index]),
+        feelsLike: Number(forecast.hourly.apparent_temperature?.[index]),
+        windSpeedKnots: Number(forecast.hourly.wind_speed_10m[index]),
+        windGustKnots: Number(forecast.hourly.wind_gusts_10m[index]),
+        rainMm: Number(forecast.hourly.precipitation?.[index])
+      };
+      if (![actual.temperature, actual.feelsLike, actual.windSpeedKnots, actual.windGustKnots,
+        predicted.temperature, predicted.feelsLike, predicted.windSpeedKnots, predicted.windGustKnots]
+        .every(Number.isFinite)) return;
+
+      const modelId = document.getElementById("modelSelect").value;
+      const sample = {
+        bucketKey: `${modelId}:${time.slice(0, 13)}`,
+        dateKey: time.slice(0, 10),
+        modelId,
+        stationTime: stationObservation.stationTime,
+        capturedAt: stationObservation.fetchedAt,
+        actual,
+        predicted
+      };
+      const samples = getLearningSamples();
+      const existingIndex = samples.findIndex(item => item.bucketKey === sample.bucketKey);
+      if (existingIndex >= 0 && samples[existingIndex].stationTime === sample.stationTime) return;
+      if (existingIndex >= 0) samples[existingIndex] = sample;
+      else samples.push(sample);
+      samples.sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt));
+      learningSamples = samples.slice(-LEARNING_MAX_SAMPLES);
+      persistLearningSamples();
+      renderLearningStatus();
+      renderDays();
+      renderForecast();
+      renderAirportForecast();
+    }
+
+    function median(values) {
+      if (!values.length) return 0;
+      const sorted = values.slice().sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2
+        ? sorted[middle]
+        : (sorted[middle - 1] + sorted[middle]) / 2;
+    }
+
+    function getWeatherCalibration() {
+      const modelId = document.getElementById("modelSelect").value;
+      const samples = getLearningSamples().filter(sample => sample.modelId === modelId);
+      const dayCount = new Set(samples.map(sample => sample.dateKey)).size;
+      const active = samples.length >= LEARNING_MIN_SAMPLES && dayCount >= LEARNING_MIN_DAYS;
+      const offsets = {};
+      if (active) {
+        for (const field of ["temperature", "feelsLike", "windSpeedKnots", "windGustKnots"]) {
+          offsets[field] = median(samples
+            .filter(sample => Number.isFinite(sample.actual?.[field]) && Number.isFinite(sample.predicted?.[field]))
+            .map(sample => sample.actual[field] - sample.predicted[field]));
+        }
+      }
+      return { samples, dayCount, active, offsets };
+    }
+
+    function calibratedForecastValue(field, value, calibration) {
+      const offsetFields = {
+        temperature_2m: "temperature",
+        apparent_temperature: "feelsLike",
+        wind_speed_10m: "windSpeedKnots",
+        wind_gusts_10m: "windGustKnots"
+      };
+      const offset = calibration.active ? calibration.offsets[offsetFields[field]] || 0 : 0;
+      return Number(value) + offset;
+    }
+
+    function renderLearningStatus() {
+      const status = document.getElementById("learningStatus");
+      if (!status) return;
+      const calibration = getWeatherCalibration();
+      if (calibration.active) {
+        const offsets = calibration.offsets;
+        status.textContent =
+          `Ajuste local EARG activo · ${calibration.samples.length} horas / ${calibration.dayCount} días · ` +
+          `temp ${offsets.temperature >= 0 ? "+" : ""}${offsets.temperature.toFixed(1)}° · ` +
+          `sensación ${offsets.feelsLike >= 0 ? "+" : ""}${offsets.feelsLike.toFixed(1)}° · ` +
+          `viento ${offsets.windSpeedKnots >= 0 ? "+" : ""}${offsets.windSpeedKnots.toFixed(1)} kn · ` +
+          `rachas ${offsets.windGustKnots >= 0 ? "+" : ""}${offsets.windGustKnots.toFixed(1)} kn`;
+      } else {
+        status.textContent =
+          `Aprendizaje local EARG: ${calibration.samples.length} muestras horarias de ${calibration.dayCount} días; ` +
+          `se activa con ${LEARNING_MIN_SAMPLES} muestras y ${LEARNING_MIN_DAYS} días. Solo se guarda en este navegador.`;
+      }
+      if (learningStorageError) status.textContent += ` ${learningStorageError}`;
+      if (stationFetchError) status.textContent += ` EARG: ${stationFetchError}`;
+    }
+
     function renderCurrent() {
       if (!stationObservation && (!forecast || !forecast.current)) return;
       if (!document.getElementById("nowWind")) return;
+      const calibration = getWeatherCalibration();
       const current = stationObservation
         ? {
             temperature_2m: stationObservation.temperature,
@@ -670,7 +867,13 @@
             wind_direction_10m: compassDegrees(stationObservation.windDirection),
             wind_direction_text: stationObservation.windDirection
           }
-        : forecast.current;
+        : {
+            ...forecast.current,
+            temperature_2m: calibratedForecastValue("temperature_2m", forecast.current.temperature_2m, calibration),
+            apparent_temperature: calibratedForecastValue("apparent_temperature", forecast.current.apparent_temperature, calibration),
+            wind_speed_10m: calibratedForecastValue("wind_speed_10m", forecast.current.wind_speed_10m, calibration),
+            wind_gusts_10m: calibratedForecastValue("wind_gusts_10m", forecast.current.wind_gusts_10m, calibration)
+          };
       const wind = Number(current.wind_speed_10m);
       const gust = Number(current.wind_gusts_10m);
       const direction = current.wind_direction_text || windDirection(current.wind_direction_10m);
@@ -701,7 +904,7 @@
         ? `${tide.height.toFixed(1)} m · ${tide.trend}`
         : "No disponible";
 
-      const observedAt = stationObservation?.stationTime;
+      const observedAt = stationObservation?.fetchedAt;
       const observationDate = observedAt ? new Date(observedAt) : null;
       const ageMinutes = observationDate && Number.isFinite(observationDate.getTime())
         ? Math.max(0, Math.round((Date.now() - observationDate.getTime()) / 60000))
@@ -709,8 +912,11 @@
       const modelWind = forecast?.current
         ? `${Math.round(Number(forecast.current.wind_speed_10m))} kn`
         : "sin dato de modelo";
+      const rain = stationObservation?.rainMm === null || stationObservation?.rainMm === undefined
+        ? ""
+        : ` · lluvia ${stationObservation.rainMm.toFixed(1)} mm`;
       document.getElementById("observationDetails").textContent = stationObservation
-        ? `Medido en el aeropuerto (SAWE)${ageMinutes === null ? "" : ` hace ${ageMinutes} min`} · pronóstico: ${modelWind}`
+        ? `EARG · ${stationObservation.stationTime}${ageMinutes === null ? "" : ` · recibida hace ${ageMinutes} min`} · pronóstico: ${modelWind}${rain}`
         : `Dato del modelo meteorológico · ${modelWind}`;
 
       const threshold = Number(document.getElementById("minWind").value);
@@ -718,14 +924,16 @@
       document.getElementById("windWindow").textContent = nextWindow
         ? `Próxima ventana: ${nextWindow}`
         : `No se prevé viento de ${threshold} kn o más en el pronóstico disponible.`;
+      renderLearningStatus();
     }
 
     function getNextWindWindow(threshold) {
       if (!forecast?.hourly?.time || !Number.isFinite(threshold)) return null;
+      const calibration = getWeatherCalibration();
       const now = Date.now();
       const index = forecast.hourly.time.findIndex((time, i) =>
         new Date(time).getTime() >= now - 30 * 60 * 1000 &&
-        Number(forecast.hourly.wind_speed_10m[i]) >= threshold);
+        calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[i], calibration) >= threshold);
       if (index < 0) return null;
       const time = new Date(forecast.hourly.time[index]);
       const label = time.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
@@ -734,7 +942,7 @@
         : time.toDateString() === new Date(Date.now() + 86400000).toDateString()
           ? "mañana"
           : time.toLocaleDateString("es-AR", { weekday: "long" });
-      const wind = Math.round(Number(forecast.hourly.wind_speed_10m[index]));
+      const wind = Math.round(calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[index], calibration));
       const direction = windDirection(Number(forecast.hourly.wind_direction_10m[index]));
       return `${day} ${label} h · ${wind} kn ${direction}`;
     }
@@ -750,6 +958,7 @@
         return;
       }
 
+      const calibration = getWeatherCalibration();
       const now = Date.now();
       const startIndex = forecast.hourly.time.findIndex(time => new Date(time).getTime() >= now - 30 * 60 * 1000);
       if (startIndex < 0) {
@@ -764,7 +973,7 @@
         const periodEnd = forecast.hourly.time[Math.min(index + 5, forecast.hourly.time.length - 1)];
         const start = new Date(forecast.hourly.time[index]);
         const end = new Date(periodEnd);
-        const wind = Math.round(Number(forecast.hourly.wind_speed_10m[index]));
+        const wind = Math.round(calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[index], calibration));
         const direction = windDirection(Number(forecast.hourly.wind_direction_10m[index]));
         const formatTime = date => date.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
         periods.push(
@@ -793,6 +1002,11 @@
       return number;
     }
 
+    function parseOptionalStationNumber(value) {
+      if (value === null || value === undefined || String(value).trim() === "") return null;
+      return parseStationNumber(value);
+    }
+
     function compassDegrees(direction) {
       const points = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
       const index = points.indexOf(String(direction).toUpperCase());
@@ -801,6 +1015,7 @@
 
     function renderForecast() {
       if (!forecast || !forecast.hourly) return;
+      const calibration = getWeatherCalibration();
       const now = Date.now();
       const indices = [];
       for (let i = 0; i < forecast.hourly.time.length && indices.length < 24; i++) {
@@ -834,7 +1049,7 @@
 
       document.getElementById("forecastBody").innerHTML = fields.map(([label, key, format]) =>
         `<tr><td>${label}</td>` + indices.map((index, position) => {
-          const value = Number(forecast.hourly[key]?.[index] || 0);
+          const value = calibratedForecastValue(key, forecast.hourly[key]?.[index] || 0, calibration);
           let content = format(value);
           if (key === "wind_speed_10m") {
             const windClass = value >= 20 ? "wind-purple" : value >= 14 ? "wind-red" : "wind-green";
@@ -851,6 +1066,7 @@
 
     function renderDays() {
       if (!forecast?.hourly?.time) return;
+      const calibration = getWeatherCalibration();
       const today = new Date();
       const cards = [];
       for (let day = 0; day < 8; day++) {
@@ -866,13 +1082,16 @@
             daytimeIndices.push(i);
           }
         }
-        const winds = daytimeIndices.map(i => Number(forecast.hourly.wind_speed_10m[i] || 0));
+        const winds = daytimeIndices.map(i =>
+          calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[i] || 0, calibration));
         const maxWind = winds.length ? Math.max(...winds) : 0;
         const gustMaxIndex = daytimeIndices.reduce((best, i) =>
-          Number(forecast.hourly.wind_gusts_10m[i] || 0) >
-          Number(forecast.hourly.wind_gusts_10m[best] || 0) ? i : best,
+          calibratedForecastValue("wind_gusts_10m", forecast.hourly.wind_gusts_10m[i] || 0, calibration) >
+          calibratedForecastValue("wind_gusts_10m", forecast.hourly.wind_gusts_10m[best] || 0, calibration) ? i : best,
           daytimeIndices[0]);
-        const gust = gustMaxIndex !== undefined ? Number(forecast.hourly.wind_gusts_10m[gustMaxIndex] || 0) : 0;
+        const gust = gustMaxIndex !== undefined
+          ? calibratedForecastValue("wind_gusts_10m", forecast.hourly.wind_gusts_10m[gustMaxIndex] || 0, calibration)
+          : 0;
         const direction = gustMaxIndex !== undefined
           ? windDirection(forecast.hourly.wind_direction_10m[gustMaxIndex])
           : "-";
@@ -1201,8 +1420,10 @@
       if (document.getElementById("view-forecast").classList.contains("active")) drawTideChart();
     });
 
+    renderLearningStatus();
     initSessionMap();
     loadAll();
+    setInterval(refreshStationObservation, 300000);
   </script>
 </body>
 </html>
