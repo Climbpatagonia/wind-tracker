@@ -7,6 +7,7 @@
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#11161d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Kite RGA" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -72,6 +73,7 @@
       font-size: 0.85rem;
       cursor: pointer;
     }
+    #installAppBtn { display: none; background: var(--accent); color: #11161d; border-color: var(--accent); font-weight: 800; }
     .nav-pills {
       max-width: 960px;
       margin: 12px auto 0;
@@ -521,6 +523,7 @@
           <option value="gfs_seamless">GFS</option>
           <option value="icon_seamless">ICON (Alemania)</option>
         </select>
+        <button id="installAppBtn" class="icon-btn" type="button" title="Instalar aplicación">Instalar</button>
         <button class="icon-btn" onclick="document.body.classList.toggle('dark')" title="Cambiar tema">☾</button>
         <button class="icon-btn" onclick="loadAll()" title="Actualizar">↻</button>
       </div>
@@ -2304,6 +2307,40 @@
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").catch(() => {});
       });
+    }
+
+    let deferredInstallPrompt = null;
+    const installAppBtn = document.getElementById("installAppBtn");
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      if (!isStandalone) installAppBtn.style.display = "inline-block";
+    });
+
+    installAppBtn.addEventListener("click", async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installAppBtn.style.display = "none";
+        return;
+      }
+
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (isIOS) {
+        alert("Para instalar: toca Compartir y luego 'Agregar a pantalla de inicio'.");
+      }
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      installAppBtn.style.display = "none";
+    });
+
+    if (!isStandalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
+      installAppBtn.style.display = "inline-block";
     }
 
     renderLearningStatus();
