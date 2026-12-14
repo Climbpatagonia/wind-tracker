@@ -15,6 +15,7 @@ STATIONS = {
         "station": "Río Grande",
         "latitude": -53.7877,
         "longitude": -67.7098,
+        "heightDatumOffsetM": 4.6,
     },
     "ushuaia": {
         "station": "Ushuaia",
@@ -22,13 +23,16 @@ STATIONS = {
         "longitude": -68.295,
         "modelLatitude": -54.90,
         "modelLongitude": -68.30,
+        "heightDatumOffsetM": 0.95,
     }
 }
 
 
-def extract_tide_events(times, heights):
+def extract_tide_events(times, heights, height_datum_offset_m=0):
     if len(times) != len(heights):
         raise ValueError("La respuesta de mareas tiene series horarias de distinta longitud")
+    if not math.isfinite(height_datum_offset_m):
+        raise ValueError("El ajuste de referencia vertical debe ser un número finito")
 
     candidates = []
     for index in range(1, len(heights) - 1):
@@ -73,7 +77,7 @@ def extract_tide_events(times, heights):
         days.setdefault(day, []).append({
             "time": moment.strftime("%H:%M"),
             "type": event["type"],
-            "heightM": round(event["heightM"], 2),
+            "heightM": round(event["heightM"] + height_datum_offset_m, 2),
         })
     return days
 
@@ -108,7 +112,11 @@ def fetch_station(station):
 
     days = {
         day: sorted(events, key=lambda event: event["time"])
-        for day, events in extract_tide_events(times, heights).items()
+        for day, events in extract_tide_events(
+            times,
+            heights,
+            station["heightDatumOffsetM"],
+        ).items()
         if len(events) >= 3
     }
     today = datetime.now(ZoneInfo(TIME_ZONE)).date().isoformat()
@@ -127,6 +135,7 @@ def fetch_station(station):
         "station": station["station"],
         "latitude": station["latitude"],
         "longitude": station["longitude"],
+        "heightDatumOffsetM": station["heightDatumOffsetM"],
         "timeZone": TIME_ZONE,
         "retrievedDate": today,
         "days": days,

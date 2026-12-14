@@ -33,6 +33,21 @@ class ExtractTideEventsTests(unittest.TestCase):
             [{"time": "04:00", "type": "bajamar", "heightM": -1}],
         )
 
+    def test_applies_vertical_datum_offset_to_extremum_heights(self):
+        start = datetime(2026, 12, 14)
+        times = [(start + timedelta(hours=index)).isoformat() for index in range(5)]
+        heights = [0, 2, 0, -1, 0]
+
+        days = extract_tide_events(times, heights, height_datum_offset_m=4.6)
+
+        self.assertEqual(
+            days["2026-12-14"],
+            [
+                {"time": "01:00", "type": "pleamar", "heightM": 6.6},
+                {"time": "03:00", "type": "bajamar", "heightM": 3.6},
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
