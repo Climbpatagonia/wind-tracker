@@ -3,6 +3,8 @@ name: Update and publish tides
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "metar.json"
   schedule:
     - cron: "15 3 * * *"
   workflow_dispatch:
@@ -12,8 +14,8 @@ permissions:
   pages: write
 
 concurrency:
-  group: update-tide-data
-  cancel-in-progress: true
+  group: update-site-data
+  cancel-in-progress: false
 
 jobs:
   update-and-publish:

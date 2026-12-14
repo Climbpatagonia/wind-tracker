@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Windsurf Ushuaia · Pronóstico de Vientos y Mareas</title>
+  <title>Windsurf - Kite - RGA · Pronóstico de Vientos y Mareas</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#11161d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
@@ -92,6 +97,7 @@
     .view.active { display: block; }
     .card {
       background: var(--card);
+      color: var(--text);
       border-radius: 14px;
       padding: 18px;
       margin-bottom: 16px;
@@ -118,13 +124,16 @@
       height: 54px;
       border-radius: 50%;
       background: var(--subcard);
+      color: var(--text);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 1.5rem;
+      line-height: 1;
       border: 1px solid var(--border);
+      transition: transform 0.3s ease;
     }
-    .wind-big { font-size: 3.2rem; font-weight: 800; line-height: 1; }
+    .wind-big { font-size: 3.2rem; font-weight: 800; line-height: 1; color: var(--text); }
     .wind-big small { font-size: 1rem; font-weight: 600; color: var(--muted); }
     .wind-sub { font-size: 0.88rem; color: var(--muted); margin-top: 4px; }
     .metrics-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -135,13 +144,14 @@
       border: 1px solid var(--border);
     }
     .m-box span { font-size: 0.75rem; color: var(--muted); display: block; }
-    .m-box strong { font-size: 1.15rem; display: block; margin-top: 2px; }
+    .m-box strong { font-size: 1.15rem; display: block; margin-top: 2px; color: var(--text); }
 
     .status-banner {
       margin-top: 14px;
       padding: 12px 14px;
       border-radius: 10px;
       background: var(--subcard);
+      color: var(--text);
       border-left: 4px solid var(--accent);
       font-size: 0.9rem;
       line-height: 1.4;
@@ -181,24 +191,6 @@
     .airport-period strong { color: var(--text); }
     .forecast-disclaimer { margin-top: 10px; }
 
-    .filter-bar {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      align-items: center;
-      font-size: 0.85rem;
-      margin-bottom: 12px;
-    }
-    .filter-bar input {
-      width: 58px;
-      padding: 5px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--subcard);
-      color: var(--text);
-      font-weight: bold;
-    }
-
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th {
@@ -212,9 +204,6 @@
     }
     td { padding: 9px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     .kn-pill { display: inline-block; padding: 3px 9px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; }
-    .kn-low { background: #e2e8f0; color: #334155; }
-    .kn-good { background: #86efac; color: #14532d; }
-    .kn-high { background: #fca5a5; color: #7f1d1d; }
 
     .tide-footer {
       display: flex;
@@ -275,6 +264,7 @@
       border-radius: 12px;
       background: var(--card);
       padding: 10px 10px 8px;
+      cursor: pointer;
     }
     .day-card.active {
       border: 2px solid #d08a12;
@@ -376,18 +366,19 @@
       <div class="brand">
         <div class="logo-circle">⛵</div>
         <div>
-          <h1>WINDSURF USHUAIA</h1>
+          <h1>WINDSURF - KITE - RGA</h1>
           <span>Pronóstico de vientos y mareas</span>
         </div>
       </div>
       <div class="header-controls">
-        <select id="spotSelect" onchange="loadAll()">
-          <option value="-53.7877,-67.7095">Río Grande (costa)</option>
-          <option value="-54.8019,-68.3030">Ushuaia (Canal Beagle)</option>
+        <select id="spotSelect" onchange="onSpotOrModelChange()">
+          <option value="-53.7877,-67.7095" data-tide-station="rio-grande" data-observation-station="EARG">Río Grande (costa)</option>
+          <option value="-54.8019,-68.3030" data-observation-station="SAWH">Ushuaia (Canal Beagle)</option>
           <option value="-54.5108,-67.1955">Tolhuin (Lago Fagnano)</option>
-          <option value="-53.6885,-67.8522">Cabo Domingo</option>
+          <option value="-53.6885,-67.8522" data-tide-station="rio-grande">Cabo Domingo</option>
+          <option value="gps">Mi ubicación (GPS)</option>
         </select>
-        <select id="modelSelect" onchange="loadAll()">
+        <select id="modelSelect" onchange="onSpotOrModelChange()">
           <option value="best_match">Automático</option>
           <option value="gem_seamless">GEM (Canadá)</option>
           <option value="ecmwf_ifs025">ECMWF 9 km</option>
@@ -442,7 +433,7 @@
           <div class="current-advice">
             <span id="windAdviceText">Cargando condiciones de navegación...</span>
             <label class="wind-threshold">Viento mínimo
-              <input id="minWind" type="number" min="0" max="50" value="15" onchange="renderCurrent()" /> kn
+              <input id="minWind" type="number" min="0" max="50" value="15" onchange="onMinWindChange()" /> kn
             </label>
           </div>
           <div id="windWindow"></div>
@@ -450,17 +441,17 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>PRONÓSTICO DEL AEROPUERTO (MODELO SAWE)</span></div>
+        <div class="card-title"><span id="airportForecastTitle">PRONÓSTICO DEL MODELO</span></div>
         <div class="airport-periods" id="airportForecast">
           <span>Esperando el pronóstico...</span>
         </div>
         <div class="tide-footer forecast-disclaimer">
-          Tendencia del modelo meteorológico para Río Grande; no sustituye al TAF oficial.
+          Pronóstico del modelo para el spot seleccionado; las observaciones reales se identifican por estación.
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title"><span>MAREA · RÍO GRANDE (TABLA DE MAREAS)</span></div>
+        <div class="card-title"><span id="tideTitle">MAREA</span></div>
         <canvas id="tideChart" height="95"></canvas>
         <div class="tide-footer" id="tideSummary"></div>
       </div>
@@ -471,7 +462,7 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>HOY · HORA POR HORA</span></div>
+        <div class="card-title"><span id="hourlyTitle">HOY · HORA POR HORA</span></div>
         <div class="table-wrap">
           <table class="forecast-table">
             <thead>
@@ -520,10 +511,16 @@
     let learningStorageError = null;
     let stationPollInFlight = false;
     let stationFetchError = null;
+    let selectedDayIndex = 0;
+    let gpsSpot = null;
+    let loadRequestId = 0;
+
     const LEARNING_STORAGE_KEY = "windtrack-sur-earg-learning-v1";
+    const MIN_WIND_STORAGE_KEY = "windtrack-sur-min-wind-kn";
     const LEARNING_MIN_SAMPLES = 100;
     const LEARNING_MIN_DAYS = 14;
     const LEARNING_MAX_SAMPLES = 2000;
+
     let spotMap = null;
     let sessionMap = null;
     let sessionMarker = null;
@@ -535,9 +532,137 @@
     let totalDistance = 0;
     let currentSpeedKn = 0;
 
+    try {
+      const savedMinWind = localStorage.getItem(MIN_WIND_STORAGE_KEY);
+      if (savedMinWind && Number.isFinite(Number(savedMinWind))) {
+        document.getElementById("minWind").value = Number(savedMinWind);
+      }
+    } catch (_) {}
+
+    function onMinWindChange() {
+      try {
+        localStorage.setItem(MIN_WIND_STORAGE_KEY, document.getElementById("minWind").value);
+      } catch (_) {}
+      renderCurrent();
+    }
+
+    function onSpotOrModelChange() {
+      selectedDayIndex = 0;
+      loadAll();
+    }
+
     function spotName() {
       const select = document.getElementById("spotSelect");
+      if (select.value === "gps") return "Mi ubicación (GPS)";
       return select.options[select.selectedIndex].text;
+    }
+
+    function getSelectedSpot() {
+      const select = document.getElementById("spotSelect");
+      const option = select.options[select.selectedIndex];
+      if (select.value === "gps") {
+        if (gpsSpot) return gpsSpot;
+        if (!navigator.geolocation) {
+          throw new Error("Este dispositivo no permite obtener la ubicación GPS.");
+        }
+        return new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(
+            position => {
+              gpsSpot = {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+                name: "Mi ubicación (GPS)",
+                tideStation: null,
+                observationStation: null
+              };
+              gpsSpot.tideStation = nearestTideStation(gpsSpot);
+              gpsSpot.observationStation = nearestObservationStation(gpsSpot);
+              resolve(gpsSpot);
+            },
+            error => reject(new Error(
+              error.code === 1
+                ? "Permiso de ubicación denegado."
+                : "No se pudo obtener la ubicación GPS."
+            )),
+            { enableHighAccuracy: true, maximumAge: 300000, timeout: 15000 }
+          );
+        });
+      }
+
+      const [latitude, longitude] = select.value.split(",").map(Number);
+      return {
+        latitude,
+        longitude,
+        name: option.text,
+        tideStation: option.dataset.tideStation || null,
+        observationStation: option.dataset.observationStation || null
+      };
+    }
+
+    function nearestTideStation(spot) {
+      const stations = [
+        { id: "rio-grande", latitude: -53.7877, longitude: -67.7095 }
+      ];
+      const nearest = stations
+        .map(station => ({
+          ...station,
+          distance: haversineDistance(
+            [spot.latitude, spot.longitude],
+            [station.latitude, station.longitude]
+          )
+        }))
+        .sort((a, b) => a.distance - b.distance)[0];
+      return nearest.distance <= 100 ? nearest.id : null;
+    }
+
+    function nearestObservationStation(spot) {
+      const ush = { latitude: -54.8019, longitude: -68.3030 };
+      return haversineDistance(
+        [spot.latitude, spot.longitude],
+        [ush.latitude, ush.longitude]
+      ) <= 25 ? "SAWH" : null;
+    }
+
+    function parseStationNumber(value) {
+      const num = Number(String(value ?? "").replace(",", ".").replace(/[^\d.-]/g, ""));
+      return Number.isFinite(num) ? num : NaN;
+    }
+
+    function parseOptionalStationNumber(value) {
+      if (value === null || value === undefined || value === "") return null;
+      const num = parseStationNumber(value);
+      return Number.isFinite(num) ? num : null;
+    }
+
+    function parseForecastTimeMs(timeStr) {
+      if (!timeStr) return NaN;
+      if (/(?:Z|[+-]\d{2}:\d{2})$/.test(timeStr)) return Date.parse(timeStr);
+      const offsetSeconds = Number(forecast?.utc_offset_seconds || 0);
+      return Date.parse(`${timeStr}:00Z`) - offsetSeconds * 1000;
+    }
+
+    function degreesToCardinal(deg) {
+      if (!Number.isFinite(deg)) return "--";
+      const dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+      return dirs[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+    }
+
+    function cardinalToDegrees(dir) {
+      const clean = String(dir ?? "").trim().toUpperCase().replace(/W/g, "O");
+      const map = {
+        N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5,
+        S: 180, SSO: 202.5, SO: 225, OSO: 247.5, O: 270, ONO: 292.5, NO: 315, NNO: 337.5
+      };
+      if (clean in map) return map[clean];
+      const num = parseFloat(clean);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    function windPillClass(kn) {
+      if (kn >= 30) return "wind-purple";
+      if (kn >= 22) return "wind-red";
+      if (kn >= 14) return "wind-green";
+      return "";
     }
 
     function switchTab(name, button) {
@@ -550,18 +675,48 @@
     }
 
     async function loadAll() {
-      const [lat, lon] = document.getElementById("spotSelect").value.split(",");
+      const requestId = ++loadRequestId;
+      const updateTime = document.getElementById("updateTime");
+      updateTime.textContent = "Obteniendo ubicación...";
+      let spot;
+      try {
+        spot = await getSelectedSpot();
+      } catch (error) {
+        if (requestId !== loadRequestId) return;
+        forecast = null;
+        stationObservation = null;
+        tideTable = null;
+        document.getElementById("nowWind").textContent = "--";
+        document.getElementById("nowDetails").textContent = "Ubicación no disponible";
+        document.getElementById("nowTemp").textContent = "--°";
+        document.getElementById("nowFeel").textContent = "--°";
+        document.getElementById("airportForecast").textContent = error.message;
+        document.getElementById("forecastBody").innerHTML =
+          `<tr><td colspan="5">${error.message}</td></tr>`;
+        document.getElementById("tideSummary").textContent = error.message;
+        document.getElementById("nowTide").textContent = "No disponible";
+        updateTime.textContent = error.message;
+        console.error(error);
+        return;
+      }
+      if (requestId !== loadRequestId) return;
+      const { latitude, longitude, name } = spot;
       const model = document.getElementById("modelSelect").value;
-      const name = spotName();
-      const isRioGrande = document.getElementById("spotSelect").value === "-53.7877,-67.7095";
+      const isRioGrande = spot.observationStation === "EARG";
       const nowTitle = document.getElementById("nowTitle");
       if (nowTitle) nowTitle.textContent = `AHORA · ${name.toUpperCase()}`;
-      document.getElementById("updateTime").textContent = "Actualizando...";
+      updateTime.textContent = "Actualizando...";
       document.getElementById("mapTitle").textContent = `MAPA DEL SPOT · ${name.toUpperCase()}`;
+      document.getElementById("airportForecastTitle").textContent =
+        `PRONÓSTICO DEL MODELO · ${name.toUpperCase()}`;
+      stationObservation = null;
+      stationFetchError = null;
+      tideTable = null;
+      document.getElementById("tideTitle").textContent = `MAREA · ${name.toUpperCase()}`;
 
       const params = new URLSearchParams({
-        latitude: lat,
-        longitude: lon,
+        latitude,
+        longitude,
         current: "temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
         hourly: "temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation",
         timezone: "auto",
@@ -576,6 +731,7 @@
             return response.json();
           })
           .then(data => {
+            if (requestId !== loadRequestId) return;
             if (!data.current || !data.hourly?.time || !data.hourly?.wind_speed_10m) {
               throw new Error("La respuesta del pronóstico no tiene el formato esperado");
             }
@@ -586,9 +742,10 @@
             drawTideChart();
           })
           .catch(error => {
+            if (requestId !== loadRequestId) return;
             forecast = null;
             document.getElementById("airportForecast").textContent =
-              "No fue posible cargar el pronóstico del aeropuerto.";
+              `No fue posible cargar el pronóstico de ${name}.`;
             document.getElementById("forecastBody").innerHTML =
               '<tr><td colspan="5">No fue posible cargar el pronóstico. Comprueba tu conexión e intenta nuevamente.</td></tr>';
             document.getElementById("tideSummary").textContent = "No se pudo actualizar el pronóstico.";
@@ -604,29 +761,41 @@
             return response.json();
           })
           .then(data => {
-            if (!data.days || !data.timeZone || !data.source || !data.retrievedDate) {
+            if (requestId !== loadRequestId) return;
+            if (!data.stations && (!data.days || !data.timeZone || !data.source || !data.retrievedDate)) {
               throw new Error("La respuesta de mareas no tiene el formato esperado");
             }
-            tideTable = data;
+            tideTable = spot.tideStation
+              ? data.stations?.[spot.tideStation] || (spot.tideStation === "rio-grande" ? data : null)
+              : null;
+            if (tideTable) {
+              document.getElementById("tideTitle").textContent =
+                `MAREA · ${tideTable.station.toUpperCase()} (TABLA DE MAREAS)`;
+            }
             drawTideChart();
           })
           .catch(error => {
+            if (requestId !== loadRequestId) return;
             tideTable = null;
             document.getElementById("nowTide").textContent = "No disponible";
             document.getElementById("tideSummary").textContent =
-              "No se pudieron cargar las mareas de Río Grande.";
+              "No se pudieron cargar los datos de mareas.";
             console.error(error);
           })
       );
 
-      if (isRioGrande) {
+      if (spot.observationStation) {
         requests.push(
-          fetchStationObservation()
+          (spot.observationStation === "EARG"
+            ? fetchStationObservation()
+            : fetchMetarObservation(spot.observationStation))
             .then(observation => {
+              if (requestId !== loadRequestId) return;
               stationObservation = observation;
               stationFetchError = null;
             })
             .catch(error => {
+              if (requestId !== loadRequestId) return;
               stationObservation = null;
               stationFetchError = error.message;
               console.error(error);
@@ -637,13 +806,17 @@
       }
 
       await Promise.all(requests);
+      if (requestId !== loadRequestId) return;
       if (isRioGrande && stationObservation) recordLearningObservation();
+      renderLearningStatus();
       renderCurrent();
-      if (isRioGrande && stationObservation) {
+
+      if (stationObservation) {
         document.getElementById("updateTime").textContent =
-          `Estación EARG · ${stationObservation.stationTime}`;
-      } else if (isRioGrande) {
-        document.getElementById("updateTime").textContent = "EARG no disponible · modelo";
+          `${stationObservation.sourceLabel} · ${stationObservation.stationTime}`;
+      } else if (spot.observationStation) {
+        document.getElementById("updateTime").textContent =
+          `${spot.observationStation} no disponible · modelo`;
       } else if (forecast) {
         document.getElementById("updateTime").textContent =
           `Modelo · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
@@ -652,13 +825,48 @@
       }
 
       if (spotMap) {
-        const position = [Number(lat), Number(lon)];
+        const position = [latitude, longitude];
         spotMap.setView(position, 11);
         spotMap.eachLayer(layer => {
           if (layer instanceof L.Marker) spotMap.removeLayer(layer);
         });
         L.marker(position).addTo(spotMap).bindPopup(name);
       }
+    }
+
+    async function fetchMetarObservation(icao) {
+      const response = await fetch("./metar.json", { cache: "no-store" });
+      if (!response.ok) throw new Error(`METAR ${icao}: HTTP ${response.status}`);
+      const report = await response.json();
+      const observationAge = Date.now() - Number(report.obsTime) * 1000;
+      if (report.icaoId !== icao || !Number.isFinite(observationAge) ||
+        observationAge < 0 || observationAge > 2 * 60 * 60 * 1000) {
+        throw new Error(`No hay un METAR reciente disponible para ${icao}.`);
+      }
+      const temperature = parseOptionalStationNumber(report.temp);
+      const windSpeedKnots = parseOptionalStationNumber(report.wspd);
+      const windDirectionDegrees = parseOptionalStationNumber(report.wdir);
+      if (temperature === null || windSpeedKnots === null) {
+        throw new Error(`El METAR de ${icao} no incluye temperatura o viento válidos.`);
+      }
+      return {
+        temperature,
+        feelsLike: null,
+        windSpeedKnots,
+        windGustKnots: parseOptionalStationNumber(report.wgst),
+        windDirection: windDirectionDegrees === null ? "VRB" : degreesToCardinal(windDirectionDegrees),
+        windDirectionDegrees,
+        rainMm: null,
+        stationTime: new Date(Number(report.obsTime) * 1000).toLocaleString("es-AR", {
+          timeZone: "America/Argentina/Ushuaia",
+          hour: "2-digit",
+          minute: "2-digit",
+          day: "2-digit",
+          month: "2-digit"
+        }),
+        fetchedAt: new Date(Number(report.obsTime) * 1000).toISOString(),
+        sourceLabel: `METAR ${icao}`
+      };
     }
 
     async function fetchStationObservation() {
@@ -676,21 +884,31 @@
         windDirection: String(data.windDirection),
         rainMm: parseOptionalStationNumber(data.rain ?? data.precipitation),
         stationTime: String(data.stationTime),
-        fetchedAt: new Date().toISOString()
+        fetchedAt: new Date().toISOString(),
+        sourceLabel: "EARG"
       };
     }
 
     async function refreshStationObservation() {
-      if (stationPollInFlight || document.getElementById("spotSelect").value !== "-53.7877,-67.7095") return;
+      if (stationPollInFlight) return;
       stationPollInFlight = true;
+      const select = document.getElementById("spotSelect");
+      const selectedValue = select.value;
       try {
-        stationObservation = await fetchStationObservation();
+        const spot = await getSelectedSpot();
+        if (!spot.observationStation) return;
+        const observation = spot.observationStation === "EARG"
+          ? await fetchStationObservation()
+          : await fetchMetarObservation(spot.observationStation);
+        if (select.value !== selectedValue) return;
+        stationObservation = observation;
         stationFetchError = null;
-        recordLearningObservation();
+        if (spot.observationStation === "EARG") recordLearningObservation();
         renderCurrent();
         document.getElementById("updateTime").textContent =
-          `Estación EARG · ${stationObservation.stationTime}`;
+          `${stationObservation.sourceLabel} · ${stationObservation.stationTime}`;
       } catch (error) {
+        if (select.value !== selectedValue) return;
         stationFetchError = error.message;
         renderLearningStatus();
         renderCurrent();
@@ -732,13 +950,10 @@
 
     function nearestForecastHour(timestamp) {
       if (!forecast?.hourly?.time?.length) return -1;
-      const offsetSeconds = Number(forecast.utc_offset_seconds || 0);
       let nearestIndex = -1;
       let nearestDistance = Infinity;
       forecast.hourly.time.forEach((time, index) => {
-        const utcTime = /(?:Z|[+-]\d{2}:\d{2})$/.test(time)
-          ? Date.parse(time)
-          : Date.parse(`${time}:00Z`) - offsetSeconds * 1000;
+        const utcTime = parseForecastTimeMs(time);
         const distance = Math.abs(timestamp - utcTime);
         if (distance < nearestDistance) {
           nearestDistance = distance;
@@ -808,7 +1023,10 @@
 
     function getWeatherCalibration() {
       const modelId = document.getElementById("modelSelect").value;
-      const samples = getLearningSamples().filter(sample => sample.modelId === modelId);
+      const option = document.getElementById("spotSelect").selectedOptions[0];
+      const samples = option?.dataset.observationStation === "EARG"
+        ? getLearningSamples().filter(sample => sample.modelId === modelId)
+        : [];
       const dayCount = new Set(samples.map(sample => sample.dateKey)).size;
       const active = samples.length >= LEARNING_MIN_SAMPLES && dayCount >= LEARNING_MIN_DAYS;
       const offsets = {};
@@ -851,311 +1069,295 @@
           `se activa con ${LEARNING_MIN_SAMPLES} muestras y ${LEARNING_MIN_DAYS} días. Solo se guarda en este navegador.`;
       }
       if (learningStorageError) status.textContent += ` ${learningStorageError}`;
-      if (stationFetchError) status.textContent += ` EARG: ${stationFetchError}`;
+      if (stationFetchError) status.textContent += ` Observación: ${stationFetchError}`;
     }
 
     function renderCurrent() {
       if (!stationObservation && (!forecast || !forecast.current)) return;
       if (!document.getElementById("nowWind")) return;
+
       const calibration = getWeatherCalibration();
-      const current = stationObservation
-        ? {
-            temperature_2m: stationObservation.temperature,
-            apparent_temperature: stationObservation.feelsLike,
-            wind_speed_10m: stationObservation.windSpeedKnots,
-            wind_gusts_10m: stationObservation.windGustKnots,
-            wind_direction_10m: compassDegrees(stationObservation.windDirection),
-            wind_direction_text: stationObservation.windDirection
-          }
-        : {
-            ...forecast.current,
-            temperature_2m: calibratedForecastValue("temperature_2m", forecast.current.temperature_2m, calibration),
-            apparent_temperature: calibratedForecastValue("apparent_temperature", forecast.current.apparent_temperature, calibration),
-            wind_speed_10m: calibratedForecastValue("wind_speed_10m", forecast.current.wind_speed_10m, calibration),
-            wind_gusts_10m: calibratedForecastValue("wind_gusts_10m", forecast.current.wind_gusts_10m, calibration)
-          };
-      const wind = Number(current.wind_speed_10m);
-      const gust = Number(current.wind_gusts_10m);
-      const direction = current.wind_direction_text || windDirection(current.wind_direction_10m);
+      const wind = stationObservation
+        ? stationObservation.windSpeedKnots
+        : calibratedForecastValue("wind_speed_10m", forecast.current.wind_speed_10m, calibration);
+      const gust = stationObservation
+        ? stationObservation.windGustKnots
+        : calibratedForecastValue("wind_gusts_10m", forecast.current.wind_gusts_10m, calibration);
+      const temp = stationObservation
+        ? stationObservation.temperature
+        : calibratedForecastValue("temperature_2m", forecast.current.temperature_2m, calibration);
+      const feel = stationObservation
+        ? stationObservation.feelsLike
+        : calibratedForecastValue("apparent_temperature", forecast.current.apparent_temperature, calibration);
 
-      document.getElementById("nowWind").textContent = wind.toFixed(1);
+      const dirLabel = stationObservation
+        ? stationObservation.windDirection
+        : `${degreesToCardinal(forecast.current.wind_direction_10m)} (${Math.round(forecast.current.wind_direction_10m)}°)`;
+      const dirDeg = stationObservation
+        ? Number.isFinite(stationObservation.windDirectionDegrees)
+          ? stationObservation.windDirectionDegrees
+          : cardinalToDegrees(stationObservation.windDirection)
+        : Number(forecast.current.wind_direction_10m || 0);
+
+      document.getElementById("nowWind").textContent = Number.isFinite(wind) ? Math.round(wind) : "--";
       document.getElementById("nowDetails").textContent =
-        `rachas ${gust.toFixed(1)} kn · ${direction}`;
-      document.getElementById("nowTemp").textContent = `${Math.round(current.temperature_2m)}°`;
-      document.getElementById("nowFeel").textContent = `${Math.round(current.apparent_temperature)}°`;
-      document.getElementById("nowArrow").style.transform =
-        `rotate(${current.wind_direction_10m + 90}deg)`;
+        `rachas ${Number.isFinite(gust) ? gust.toFixed(1) : "--"} kn · ${dirLabel}`;
+      document.getElementById("nowTemp").textContent = Number.isFinite(temp) ? `${Math.round(temp)}°` : "--°";
+      document.getElementById("nowFeel").textContent = Number.isFinite(feel) ? `${Math.round(feel)}°` : "--°";
 
-      const advice = document.getElementById("windAdvice");
-      const adviceText = document.getElementById("windAdviceText");
-      if (wind < 8) {
-        adviceText.textContent = "Viento suave. Condiciones adecuadas para navegación recreativa.";
-        advice.className = "status-banner good";
-      } else if (wind < 18) {
-        adviceText.textContent = "Viento moderado. Revisa la ropa térmica y mantén margen de seguridad.";
-        advice.className = "status-banner";
+      const arrow = document.getElementById("nowArrow");
+      arrow.style.transform = `rotate(${dirDeg + 90}deg)`;
+
+      const tideState = getCurrentTideState();
+      document.getElementById("nowTide").textContent = tideState
+        ? `${tideState.height.toFixed(1)} m · ${tideState.trend}`
+        : "-- m";
+
+      const obsEl = document.getElementById("observationDetails");
+      if (stationObservation) {
+        const minsAgo = Math.max(0, Math.round((Date.now() - Date.parse(stationObservation.fetchedAt)) / 60000));
+        const modelWind = forecast?.current ? Math.round(forecast.current.wind_speed_10m) : "--";
+        obsEl.textContent = `${stationObservation.sourceLabel} · ${stationObservation.stationTime} · recibida hace ${minsAgo} min · pronóstico: ${modelWind} kn`;
       } else {
-        adviceText.textContent = "Viento fuerte. Valora cancelar la salida y revisar el parte marítimo.";
-        advice.className = "status-banner";
+        obsEl.textContent = "Datos del modelo meteorológico seleccionado.";
       }
 
-      const tide = getCurrentTideState();
-      document.getElementById("nowTide").textContent = tide
-        ? `${tide.height.toFixed(1)} m · ${tide.trend}`
-        : "No disponible";
+      const minWind = Number(document.getElementById("minWind")?.value || 15);
+      const banner = document.getElementById("windAdvice");
+      const adviceText = document.getElementById("windAdviceText");
+      const windowEl = document.getElementById("windWindow");
 
-      const observedAt = stationObservation?.fetchedAt;
-      const observationDate = observedAt ? new Date(observedAt) : null;
-      const ageMinutes = observationDate && Number.isFinite(observationDate.getTime())
-        ? Math.max(0, Math.round((Date.now() - observationDate.getTime()) / 60000))
-        : null;
-      const modelWind = forecast?.current
-        ? `${Math.round(Number(forecast.current.wind_speed_10m))} kn`
-        : "sin dato de modelo";
-      const rain = stationObservation?.rainMm === null || stationObservation?.rainMm === undefined
-        ? ""
-        : ` · lluvia ${stationObservation.rainMm.toFixed(1)} mm`;
-      document.getElementById("observationDetails").textContent = stationObservation
-        ? `EARG · ${stationObservation.stationTime}${ageMinutes === null ? "" : ` · recibida hace ${ageMinutes} min`} · pronóstico: ${modelWind}${rain}`
-        : `Dato del modelo meteorológico · ${modelWind}`;
+      if (wind >= minWind) {
+        banner.classList.add("good");
+        adviceText.textContent = `¡Buenas condiciones para navegar! (${Math.round(wind)} kn ≥ ${minWind} kn)`;
+      } else {
+        banner.classList.remove("good");
+        adviceText.textContent = `Poco viento ahora (${Math.round(wind)} kn). Mínimo configurado: ${minWind} kn`;
+      }
 
-      const threshold = Number(document.getElementById("minWind").value);
-      const nextWindow = getNextWindWindow(threshold);
-      document.getElementById("windWindow").textContent = nextWindow
-        ? `Próxima ventana: ${nextWindow}`
-        : `No se prevé viento de ${threshold} kn o más en el pronóstico disponible.`;
-      renderLearningStatus();
-    }
-
-    function getNextWindWindow(threshold) {
-      if (!forecast?.hourly?.time || !Number.isFinite(threshold)) return null;
-      const calibration = getWeatherCalibration();
-      const now = Date.now();
-      const index = forecast.hourly.time.findIndex((time, i) =>
-        new Date(time).getTime() >= now - 30 * 60 * 1000 &&
-        calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[i], calibration) >= threshold);
-      if (index < 0) return null;
-      const time = new Date(forecast.hourly.time[index]);
-      const label = time.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
-      const day = time.toDateString() === new Date().toDateString()
-        ? "hoy"
-        : time.toDateString() === new Date(Date.now() + 86400000).toDateString()
-          ? "mañana"
-          : time.toLocaleDateString("es-AR", { weekday: "long" });
-      const wind = Math.round(calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[index], calibration));
-      const direction = windDirection(Number(forecast.hourly.wind_direction_10m[index]));
-      return `${day} ${label} h · ${wind} kn ${direction}`;
+      if (forecast?.hourly?.time) {
+        const nowMs = Date.now();
+        let nextIdx = -1;
+        for (let i = 0; i < forecast.hourly.time.length; i++) {
+          const tMs = parseForecastTimeMs(forecast.hourly.time[i]);
+          const w = calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[i], calibration);
+          if (tMs > nowMs && w >= minWind) {
+            nextIdx = i;
+            break;
+          }
+        }
+        if (nextIdx >= 0) {
+          const todayKey = getTideDateTime(new Date()).dateKey;
+          const targetDayKey = forecast.hourly.time[nextIdx].slice(0, 10);
+          const hourStr = forecast.hourly.time[nextIdx].slice(11, 16);
+          const dayPrefix = targetDayKey === todayKey ? "hoy" : targetDayKey;
+          const nextWind = Math.round(calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[nextIdx], calibration));
+          const nextDir = degreesToCardinal(forecast.hourly.wind_direction_10m[nextIdx]);
+          windowEl.textContent = `Próxima ventana: ${dayPrefix} ${hourStr} h · ${nextWind} kn ${nextDir}`;
+        } else {
+          windowEl.textContent = `Sin ventanas ≥ ${minWind} kn en los próximos días.`;
+        }
+      }
     }
 
     function renderAirportForecast() {
       const container = document.getElementById("airportForecast");
-      if (document.getElementById("spotSelect").value !== "-53.7877,-67.7095") {
-        container.textContent = "Este pronóstico corresponde al aeropuerto SAWE de Río Grande.";
-        return;
-      }
-      if (!forecast?.hourly?.time) {
-        container.textContent = "Pronóstico del aeropuerto no disponible.";
-        return;
-      }
+      if (!container || !forecast?.hourly?.time) return;
+      const calibration = getWeatherCalibration();
+      const nowIdx = Math.max(0, nearestForecastHour(Date.now()));
+      const slices = [
+        { start: nowIdx, end: Math.min(nowIdx + 5, forecast.hourly.time.length - 1) },
+        { start: Math.min(nowIdx + 5, forecast.hourly.time.length - 1), end: Math.min(nowIdx + 17, forecast.hourly.time.length - 1) }
+      ];
+
+      container.innerHTML = slices.map(slice => {
+        if (slice.start >= slice.end) return "";
+        const h1 = forecast.hourly.time[slice.start].slice(11, 16);
+        const h2 = forecast.hourly.time[slice.end].slice(11, 16);
+        let sumW = 0, count = 0, dir = 0;
+        for (let i = slice.start; i <= slice.end; i++) {
+          sumW += calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[i], calibration);
+          dir = forecast.hourly.wind_direction_10m[i];
+          count++;
+        }
+        const avgW = Math.round(sumW / Math.max(1, count));
+        const pillStyle = avgW >= 14
+          ? "background:#86efac;color:#14532d;"
+          : "background:#e2e8f0;color:#334155;";
+        return `
+          <div class="airport-period">
+            <strong>${h1}–${h2} h</strong> cambiando a
+            <span class="kn-pill" style="${pillStyle}">${avgW} kn</span>
+            <span>➤ ${degreesToCardinal(dir)}</span>
+          </div>`;
+      }).join("");
+    }
+
+    function renderDays() {
+      const strip = document.getElementById("daysStrip");
+      if (!strip || !forecast?.hourly?.time) return;
+      const calibration = getWeatherCalibration();
+      const daysMap = new Map();
+
+      forecast.hourly.time.forEach((time, idx) => {
+        const dateKey = time.slice(0, 10);
+        const hour = Number(time.slice(11, 13));
+        if (!daysMap.has(dateKey)) daysMap.set(dateKey, []);
+        daysMap.get(dateKey).push({ idx, hour });
+      });
+
+      const entries = Array.from(daysMap.entries()).slice(0, 8);
+      const dayNames = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+      strip.innerHTML = entries.map(([dateKey, items], dIdx) => {
+        const daylight = items.filter(it => it.hour >= 8 && it.hour <= 21);
+        const sample = daylight.length ? daylight : items;
+        let maxW = 0, maxG = 0, maxT = -99, minT = 99, dirAtMax = 0;
+        sample.forEach(({ idx }) => {
+          const w = calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[idx], calibration);
+          const g = calibratedForecastValue("wind_gusts_10m", forecast.hourly.wind_gusts_10m[idx], calibration);
+          const t = calibratedForecastValue("temperature_2m", forecast.hourly.temperature_2m[idx], calibration);
+          if (w > maxW) {
+            maxW = w;
+            dirAtMax = forecast.hourly.wind_direction_10m[idx];
+          }
+          if (g > maxG) maxG = g;
+          if (t > maxT) maxT = t;
+          if (t < minT) minT = t;
+        });
+        const [y, m, d] = dateKey.split("-").map(Number);
+        const dt = new Date(y, m - 1, d);
+        const label = dIdx === 0 ? "Hoy" : `${dayNames[dt.getDay()]} ${d}`;
+        return `
+          <div class="day-card ${dIdx === selectedDayIndex ? "active" : ""}" onclick="selectDay(${dIdx})">
+            <strong>${label}</strong>
+            <span class="wind-pill">${Math.round(maxW)} kn ${degreesToCardinal(dirAtMax)}</span>
+            <span class="day-meta">Rachas ${Math.round(maxG)} kn<br>${Math.round(minT)}° / ${Math.round(maxT)}°</span>
+          </div>`;
+      }).join("");
+    }
+
+    function selectDay(index) {
+      selectedDayIndex = index;
+      renderDays();
+      renderForecast();
+    }
+
+    function renderForecast() {
+      const hoursRow = document.getElementById("forecastHours");
+      const tbody = document.getElementById("forecastBody");
+      const scaleEl = document.getElementById("forecastScale");
+      if (!hoursRow || !tbody || !forecast?.hourly?.time) return;
 
       const calibration = getWeatherCalibration();
-      const now = Date.now();
-      const startIndex = forecast.hourly.time.findIndex(time => new Date(time).getTime() >= now - 30 * 60 * 1000);
-      if (startIndex < 0) {
-        container.textContent = "No hay períodos futuros en el pronóstico disponible.";
-        return;
-      }
+      const days = [...new Set(forecast.hourly.time.map(t => t.slice(0, 10)))];
+      const targetDate = days[selectedDayIndex] || days[0];
+      const hourlyTitle = document.getElementById("hourlyTitle");
+      if (hourlyTitle) hourlyTitle.textContent = `${selectedDayIndex === 0 ? "HOY" : targetDate} · HORA POR HORA`;
 
-      const periods = [];
-      for (let offset = 0; offset < 24; offset += 6) {
-        const index = startIndex + offset;
-        if (index >= forecast.hourly.time.length) break;
-        const periodEnd = forecast.hourly.time[Math.min(index + 5, forecast.hourly.time.length - 1)];
-        const start = new Date(forecast.hourly.time[index]);
-        const end = new Date(periodEnd);
-        const wind = Math.round(calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[index], calibration));
-        const direction = windDirection(Number(forecast.hourly.wind_direction_10m[index]));
-        const formatTime = date => date.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
-        periods.push(
-          `<div class="airport-period"><strong>${formatTime(start)}–${formatTime(end)} h</strong>` +
-          ` cambiando a <span class="kn-pill kn-good">${wind} kn</span> ${direction}</div>`
-        );
+      const indices = [];
+      forecast.hourly.time.forEach((t, i) => {
+        if (t.startsWith(targetDate)) indices.push(i);
+      });
+
+      const nowIdx = nearestForecastHour(Date.now());
+      hoursRow.innerHTML = `<th>Hora</th>` + indices.map(i => `<th>${forecast.hourly.time[i].slice(11, 16)}</th>`).join("");
+
+      const rows = [
+        {
+          label: "Viento (kn)",
+          cells: indices.map(i => {
+            const w = Math.round(calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[i], calibration));
+            const cls = windPillClass(w);
+            return `<td class="${i === nowIdx ? "is-now" : ""}"><span class="${cls}">${w}</span></td>`;
+          })
+        },
+        {
+          label: "Rachas (kn)",
+          cells: indices.map(i => {
+            const g = Math.round(calibratedForecastValue("wind_gusts_10m", forecast.hourly.wind_gusts_10m[i], calibration));
+            const cls = windPillClass(g);
+            return `<td class="${i === nowIdx ? "is-now" : ""}"><span class="${cls}">${g}</span></td>`;
+          })
+        },
+        {
+          label: "Dirección",
+          cells: indices.map(i => {
+            const deg = forecast.hourly.wind_direction_10m[i];
+            return `<td class="${i === nowIdx ? "is-now" : ""}">${degreesToCardinal(deg)}</td>`;
+          })
+        },
+        {
+          label: "Temp (°C)",
+          cells: indices.map(i => {
+            const t = Math.round(calibratedForecastValue("temperature_2m", forecast.hourly.temperature_2m[i], calibration));
+            return `<td class="${i === nowIdx ? "is-now" : ""}">${t}°</td>`;
+          })
+        },
+        {
+          label: "Lluvia (mm)",
+          cells: indices.map(i => {
+            const r = Number(forecast.hourly.precipitation?.[i] || 0);
+            return `<td class="${i === nowIdx ? "is-now" : ""}">${r > 0 ? r.toFixed(1) : "-"}</td>`;
+          })
+        }
+      ];
+
+      tbody.innerHTML = rows.map(r => `<tr><td>${r.label}</td>${r.cells.join("")}</tr>`).join("");
+      if (scaleEl) {
+        scaleEl.innerHTML = `Escala (kn): <span>&lt;14</span><span>14–21</span><span>22–29</span><span>30+</span>`;
       }
-      container.innerHTML = periods.join("");
     }
 
     function speakCurrent() {
       if (!("speechSynthesis" in window)) return;
-      const text = `Viento ${document.getElementById("nowWind").textContent} nudos, ` +
-        `${document.getElementById("nowDetails").textContent}. ` +
-        `Temperatura ${document.getElementById("nowTemp").textContent}. ` +
-        `Sensación térmica ${document.getElementById("nowFeel").textContent}.`;
+      const wind = document.getElementById("nowWind").textContent;
+      const details = document.getElementById("nowDetails").textContent;
+      const temp = document.getElementById("nowTemp").textContent;
+      const tide = document.getElementById("nowTide").textContent;
+      const text = `Condiciones actuales en ${spotName()}. Viento ${wind} nudos, ${details}. Temperatura ${temp}. Marea ${tide}.`;
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "es-AR";
       window.speechSynthesis.speak(utterance);
     }
 
-    function parseStationNumber(value) {
-      const number = Number(String(value).replace(",", "."));
-      if (!Number.isFinite(number)) throw new Error(`Valor inválido recibido de EARG: ${value}`);
-      return number;
-    }
-
-    function parseOptionalStationNumber(value) {
-      if (value === null || value === undefined || String(value).trim() === "") return null;
-      return parseStationNumber(value);
-    }
-
-    function compassDegrees(direction) {
-      const points = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
-      const index = points.indexOf(String(direction).toUpperCase());
-      return index < 0 ? 0 : index * 22.5;
-    }
-
-    function renderForecast() {
-      if (!forecast || !forecast.hourly) return;
-      const calibration = getWeatherCalibration();
-      const now = Date.now();
-      const indices = [];
-      for (let i = 0; i < forecast.hourly.time.length && indices.length < 24; i++) {
-        const date = new Date(forecast.hourly.time[i]);
-        if (date.getTime() < now - 30 * 60 * 1000) continue;
-        const sameDay = date.toDateString() === new Date().toDateString();
-        if (sameDay) indices.push(i);
-      }
-      if (!indices.length) {
-        for (let i = 0; i < forecast.hourly.time.length && indices.length < 24; i++) {
-          indices.push(i);
-        }
-      }
-
-      const hourHeader = indices.map((index, position) =>
-        `<th${position === 0 ? ' class="is-now"' : ""}>${String(new Date(forecast.hourly.time[index]).getHours()).padStart(2, "0")}</th>`
-      ).join("");
-      document.getElementById("forecastHours").innerHTML = "<th>Hora</th>" + hourHeader;
-
-      const fields = [
-        ["Viento kn", "wind_speed_10m", value => `${Math.round(value)}<span class="wind-green">${Math.round(value)} kn</span>`],
-        ["Rachas kn", "wind_gusts_10m", value => Math.round(value)],
-        ["Dirección", "wind_direction_10m", value => {
-          const direction = windDirection(value);
-          const arrows = { N:"↓", NE:"↙", E:"←", SE:"↖", S:"↑", SO:"↗", O:"→", NO:"↘" };
-          return `<span title="${direction} · ${Math.round(value)}°">${arrows[direction] || "↑"}</span>`;
-        }],
-        ["Temp °C", "temperature_2m", value => Math.round(value)],
-        ["Precip mm", "precipitation", value => Number(value || 0).toFixed(1)]
-      ];
-
-      document.getElementById("forecastBody").innerHTML = fields.map(([label, key, format]) =>
-        `<tr><td>${label}</td>` + indices.map((index, position) => {
-          const value = calibratedForecastValue(key, forecast.hourly[key]?.[index] || 0, calibration);
-          let content = format(value);
-          if (key === "wind_speed_10m") {
-            const windClass = value >= 20 ? "wind-purple" : value >= 14 ? "wind-red" : "wind-green";
-            content = `<span class="${windClass}">${Math.round(value)} kn</span>`;
-          }
-          return `<td${position === 0 ? ' class="is-now"' : ""}>${content}</td>`;
-        }).join("") + "</tr>"
-      ).join("");
-
-      document.getElementById("forecastScale").innerHTML =
-        ["0-", "5-", "8+", "11+", "14+", "17+", "20+", "23+", "27+", "31+", "36+", "42+"]
-          .map((label, index) => `<span>${label}</span>`).join("");
-    }
-
-    function renderDays() {
-      if (!forecast?.hourly?.time) return;
-      const calibration = getWeatherCalibration();
-      const today = new Date();
-      const cards = [];
-      for (let day = 0; day < 8; day++) {
-        const date = new Date(today);
-        date.setDate(today.getDate() + day);
-        const dayName = day === 0 ? "Hoy" : day === 1 ? "Mañana" :
-          date.toLocaleDateString("es-AR", { weekday: "short", day: "2-digit" })
-            .replace(/^\w/, character => character.toUpperCase());
-        const daytimeIndices = [];
-        for (let i = 0; i < forecast.hourly.time.length; i++) {
-          const hour = new Date(forecast.hourly.time[i]);
-          if (hour.toDateString() === date.toDateString() && hour.getHours() >= 7 && hour.getHours() <= 19) {
-            daytimeIndices.push(i);
-          }
-        }
-        const winds = daytimeIndices.map(i =>
-          calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[i] || 0, calibration));
-        const maxWind = winds.length ? Math.max(...winds) : 0;
-        const gustMaxIndex = daytimeIndices.reduce((best, i) =>
-          calibratedForecastValue("wind_gusts_10m", forecast.hourly.wind_gusts_10m[i] || 0, calibration) >
-          calibratedForecastValue("wind_gusts_10m", forecast.hourly.wind_gusts_10m[best] || 0, calibration) ? i : best,
-          daytimeIndices[0]);
-        const gust = gustMaxIndex !== undefined
-          ? calibratedForecastValue("wind_gusts_10m", forecast.hourly.wind_gusts_10m[gustMaxIndex] || 0, calibration)
-          : 0;
-        const direction = gustMaxIndex !== undefined
-          ? windDirection(forecast.hourly.wind_direction_10m[gustMaxIndex])
-          : "-";
-        cards.push(`
-          <div class="day-card${day === 0 ? " active" : ""}">
-            <strong>${dayName}</strong>
-            <span class="wind-pill">${Math.round(maxWind)} kn ${direction}</span>
-            <span class="day-meta">${gust >= 10 ? "▲ " : ""}${gust.toFixed(1)} rachas<br>${day === 0 ? "mañana" : ""}</span>
-          </div>
-        `);
-      }
-      document.getElementById("daysStrip").innerHTML = cards.join("");
-    }
-
-    function windDirection(degrees) {
-      const directions = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
-      return directions[Math.round(degrees / 45) % 8];
-    }
-
     function getTideDateTime(date) {
-      const parts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: tideTable.timeZone,
+      const tz = tideTable?.timeZone || "America/Argentina/Ushuaia";
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz,
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
         hour: "2-digit",
         minute: "2-digit",
-        hourCycle: "h23"
-      }).formatToParts(date).reduce((values, part) => {
-        values[part.type] = part.value;
-        return values;
-      }, {});
-      return {
-        dateKey: `${parts.year}-${parts.month}-${parts.day}`,
-        minute: Number(parts.hour) * 60 + Number(parts.minute)
-      };
+        hour12: false
+      }).formatToParts(date);
+      const get = type => parts.find(p => p.type === type)?.value || "00";
+      const dateKey = `${get("year")}-${get("month")}-${get("day")}`;
+      const minute = Number(get("hour")) * 60 + Number(get("minute"));
+      return { dateKey, minute };
     }
 
     function getTideEvents(dateKey) {
-      if (!tideTable?.days) return [];
-      const today = Date.parse(`${dateKey}T00:00:00Z`);
-      return [-1, 0, 1].flatMap(dayOffset => {
-        const key = new Date(today + dayOffset * 86400000).toISOString().slice(0, 10);
-        return (tideTable.days[key] || []).map(event => {
-          const [hour, minute] = event.time.split(":").map(Number);
-          return {
-            ...event,
-            dateKey: key,
-            minute: dayOffset * 1440 + hour * 60 + minute
-          };
-        });
-      }).sort((a, b) => a.minute - b.minute);
+      const dayEvents = tideTable?.days?.[dateKey];
+      if (!Array.isArray(dayEvents)) return [];
+      return dayEvents
+        .map(ev => {
+          const [h, m] = String(ev.time || "00:00").split(":").map(Number);
+          return { minute: h * 60 + m, heightM: Number(ev.heightM), type: ev.type };
+        })
+        .filter(ev => Number.isFinite(ev.minute) && Number.isFinite(ev.heightM))
+        .sort((a, b) => a.minute - b.minute);
     }
 
     function tideHeightAt(events, minute) {
-      if (!events.length) return null;
+      if (!events || !events.length) return null;
       let before = null;
       let after = null;
-      for (const event of events) {
-        if (event.minute <= minute) before = event;
-        if (event.minute >= minute) {
-          after = event;
-          break;
-        }
+      for (const ev of events) {
+        if (ev.minute <= minute) before = ev;
+        if (ev.minute >= minute && !after) after = ev;
       }
       before = before || events[0];
       after = after || events[events.length - 1];
@@ -1166,7 +1368,7 @@
     }
 
     function getCurrentTideState() {
-      if (!tideTable || document.getElementById("spotSelect").value !== "-53.7877,-67.7095") return null;
+      if (!tideTable) return null;
       const current = getTideDateTime(new Date());
       if (tideTable.retrievedDate !== current.dateKey) return null;
       const events = getTideEvents(current.dateKey);
@@ -1181,6 +1383,7 @@
 
     function drawTideChart() {
       const canvas = document.getElementById("tideChart");
+      if (!canvas) return;
       const context = canvas.getContext("2d");
       const rect = canvas.getBoundingClientRect();
       const ratio = window.devicePixelRatio || 1;
@@ -1193,10 +1396,9 @@
       const height = chartHeight;
       context.clearRect(0, 0, width, height);
       const summary = document.getElementById("tideSummary");
-      if (!tideTable || document.getElementById("spotSelect").value !== "-53.7877,-67.7095") {
-        summary.textContent = tideTable
-          ? "La tabla de mareas disponible corresponde a Río Grande."
-          : "No se pudieron cargar las mareas de Río Grande.";
+      if (!tideTable) {
+        document.getElementById("nowTide").textContent = "No disponible";
+        summary.textContent = `No hay una tabla de mareas disponible para ${spotName()}.`;
         return;
       }
 
@@ -1214,8 +1416,8 @@
 
       const values = Array.from({ length: 145 }, (_, index) => tideHeightAt(events, index * 10));
       const plot = { left: 36, right: width - 8, top: 12, bottom: height - 27 };
-      const min = 0;
-      const max = 9;
+      const min = Math.min(0, Math.floor(Math.min(...values) / 2) * 2);
+      const max = Math.max(min + 2, Math.ceil(Math.max(...values) / 2) * 2);
       const xAt = minute => plot.left + (minute / 1440) * (plot.right - plot.left);
       const yAt = value => plot.bottom - ((value - min) / (max - min)) * (plot.bottom - plot.top);
 
@@ -1224,7 +1426,7 @@
       context.lineWidth = 1;
       context.font = "11px sans-serif";
 
-      for (let level = 0; level <= 8; level += 2) {
+      for (let level = min; level <= max; level += 2) {
         const y = yAt(level);
         context.beginPath();
         context.moveTo(plot.left, y);
@@ -1301,12 +1503,22 @@
         spotMap.invalidateSize();
         return;
       }
-      const [lat, lon] = document.getElementById("spotSelect").value.split(",");
+      const spot = gpsSpot || getStaticMapSpot();
+      const { latitude: lat, longitude: lon } = spot;
       spotMap = L.map("spotMap").setView([lat, lon], 11);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap"
       }).addTo(spotMap);
-      L.marker([lat, lon]).addTo(spotMap).bindPopup(spotName());
+      L.marker([lat, lon]).addTo(spotMap).bindPopup(spot.name);
+    }
+
+    function getStaticMapSpot() {
+      const select = document.getElementById("spotSelect");
+      const option = select.options[select.selectedIndex];
+      const [latitude, longitude] = (select.value === "gps"
+        ? "-53.7877,-67.7095"
+        : select.value).split(",").map(Number);
+      return { latitude, longitude, name: option.text };
     }
 
     function initSessionMap() {
@@ -1314,7 +1526,8 @@
         sessionMap.invalidateSize();
         return;
       }
-      const [lat, lon] = document.getElementById("spotSelect").value.split(",");
+      const spot = gpsSpot || getStaticMapSpot();
+      const { latitude: lat, longitude: lon } = spot;
       sessionMap = L.map("map").setView([lat, lon], 10);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap"
@@ -1419,6 +1632,12 @@
     window.addEventListener("resize", () => {
       if (document.getElementById("view-forecast").classList.contains("active")) drawTideChart();
     });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
 
     renderLearningStatus();
     initSessionMap();

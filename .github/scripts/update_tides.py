@@ -8,8 +8,13 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 
-SOURCE_URL = "https://tablademareas.com/ar/tierra-del-fuego/rio-grande"
 TIME_ZONE = "America/Argentina/Buenos_Aires"
+STATIONS = {
+    "rio-grande": {
+        "source": "https://tablademareas.com/ar/tierra-del-fuego/rio-grande",
+        "station": "Río Grande",
+    },
+}
 
 
 class TideTableParser(HTMLParser):
@@ -65,9 +70,9 @@ class TideTableParser(HTMLParser):
         self.current_cell = None
 
 
-def main():
+def fetch_station(station):
     request = Request(
-        SOURCE_URL,
+        station["source"],
         headers={
             "User-Agent": "Mozilla/5.0 (compatible; WindTrackSur/1.0)",
             "Accept-Language": "es-AR,es;q=0.9"
@@ -75,7 +80,9 @@ def main():
     )
     with urlopen(request, timeout=30) as response:
         if response.status != 200:
-            raise RuntimeError(f"La fuente de mareas respondió HTTP {response.status}")
+            raise RuntimeError(
+                f"La fuente de mareas de {station['station']} respondió HTTP {response.status}"
+            )
         page = response.read().decode("utf-8")
 
     parser = TideTableParser()
@@ -91,17 +98,31 @@ def main():
 
     today = datetime.now(ZoneInfo(TIME_ZONE)).date().isoformat()
     if today not in days:
-        raise RuntimeError(f"La tabla de la fuente no contiene datos suficientes para {today}")
+        raise RuntimeError(
+            f"La tabla de {station['station']} no contiene datos suficientes para {today}"
+        )
 
-    output = {
-        "source": SOURCE_URL,
-        "station": "Río Grande",
+    return {
+        **station,
         "timeZone": TIME_ZONE,
-        "retrievedDate": datetime.now(ZoneInfo(TIME_ZONE)).date().isoformat(),
+        "retrievedDate": today,
         "days": days
     }
-    Path("tides.json").write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n")
-    print(f"Se guardaron {len(days)} días de mareas; hoy: {today}")
+
+
+def main():
+    stations = {
+        station_id: fetch_station(station)
+        for station_id, station in STATIONS.items()
+    }
+    Path("tides.json").write_text(
+        json.dumps({"stations": stations}, ensure_ascii=False, indent=2) + "\n"
+    )
+    for station in stations.values():
+        print(
+            f"{station['station']}: se guardaron {len(station['days'])} días; "
+            f"hoy: {station['retrievedDate']}"
+        )
 
 
 if __name__ == "__main__":
