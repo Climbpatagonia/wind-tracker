@@ -8,7 +8,7 @@ Pronóstico web de viento y mareas para spots de Tierra del Fuego.
 - Observaciones reales desde EARG en Río Grande y METAR SAWH en Ushuaia, actualizado automáticamente cada 15 minutos cuando hay un reporte nuevo.
 - Ajuste de sesgo del pronóstico usando observaciones EARG recientes para temperatura, sensación térmica, viento y rachas. En Río Grande, la página consulta EARG cada cinco minutos y conserva como máximo una muestra por hora/modelo; el ajuste se activa con 100 muestras repartidas en al menos 14 días.
 - El historial de aprendizaje se guarda localmente en el navegador y no se comparte entre dispositivos ni visitantes.
-- Mareas de Río Grande (también Cabo Domingo) actualizadas a diario desde [Tabla de mareas](https://tablademareas.com/ar/tierra-del-fuego/rio-grande); la curva interpola entre las pleamares y bajamares publicadas.
+- Mareas de Río Grande (también Cabo Domingo) y Ushuaia actualizadas a diario desde [TidesAtlas](https://tidesatlas.com); el GPS usa la tabla cercana cuando está dentro de 50 km.
 - Selección de ubicación y modelo meteorológico, incluida la ubicación GPS para el pronóstico y la tabla de mareas cercana cuando está disponible.
 - Mapa con Leaflet/OpenStreetMap.
 - Registro de recorridos mediante GPS.

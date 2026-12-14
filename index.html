@@ -373,7 +373,7 @@
       <div class="header-controls">
         <select id="spotSelect" onchange="onSpotOrModelChange()">
           <option value="-53.7877,-67.7095" data-tide-station="rio-grande" data-observation-station="EARG">Río Grande (costa)</option>
-          <option value="-54.8019,-68.3030" data-observation-station="SAWH">Ushuaia (Canal Beagle)</option>
+          <option value="-54.8019,-68.3030" data-tide-station="ushuaia" data-observation-station="SAWH">Ushuaia (Canal Beagle)</option>
           <option value="-54.5108,-67.1955">Tolhuin (Lago Fagnano)</option>
           <option value="-53.6885,-67.8522" data-tide-station="rio-grande">Cabo Domingo</option>
           <option value="gps">Mi ubicación (GPS)</option>
@@ -601,7 +601,8 @@
 
     function nearestTideStation(spot) {
       const stations = [
-        { id: "rio-grande", latitude: -53.7877, longitude: -67.7095 }
+        { id: "rio-grande", latitude: -53.7877, longitude: -67.7095, maxDistance: 50 },
+        { id: "ushuaia", latitude: -54.805, longitude: -68.295, maxDistance: 50 }
       ];
       const nearest = stations
         .map(station => ({
@@ -612,7 +613,7 @@
           )
         }))
         .sort((a, b) => a.distance - b.distance)[0];
-      return nearest.distance <= 100 ? nearest.id : null;
+      return nearest.distance <= nearest.maxDistance ? nearest.id : null;
     }
 
     function nearestObservationStation(spot) {
