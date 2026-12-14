@@ -1,135 +1,135 @@
 #!/usr/bin/env python3
 import json
-import re
+import math
 from datetime import datetime, timedelta
-from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 
 TIME_ZONE = "America/Argentina/Ushuaia"
+API_URL = "https://marine-api.open-meteo.com/v1/marine"
 STATIONS = {
     "rio-grande": {
-        "source": "https://tidesatlas.com/en/argentina/tierra-del-fuego-23/rio-grande",
         "station": "Río Grande",
         "latitude": -53.7877,
         "longitude": -67.7098,
     },
     "ushuaia": {
-        "source": "https://tidesatlas.com/en/argentina/tierra-del-fuego/ushuaia",
         "station": "Ushuaia",
         "latitude": -54.805,
         "longitude": -68.295,
+        "modelLatitude": -54.90,
+        "modelLongitude": -68.30,
     }
 }
 
 
-class TideTableParser(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.selected_date = None
-        self.rows = []
-        self.in_tide_table = False
-        self.current_row = None
-        self.current_cell = None
+def extract_tide_events(times, heights):
+    if len(times) != len(heights):
+        raise ValueError("La respuesta de mareas tiene series horarias de distinta longitud")
 
-    def handle_starttag(self, tag, attrs):
-        attributes = dict(attrs)
-        classes = set(attributes.get("class", "").split())
+    candidates = []
+    for index in range(1, len(heights) - 1):
+        previous, height, following = heights[index - 1:index + 2]
+        if previous is None or height is None or following is None:
+            continue
+        if not all(math.isfinite(value) for value in (previous, height, following)):
+            continue
 
-        if tag == "a" and {"date-btn", "active"}.issubset(classes):
-            match = re.search(r"[?&]date=(\d{4}-\d{2}-\d{2})", attributes.get("href", ""))
-            if match:
-                self.selected_date = match.group(1)
+        tide_type = None
+        if height >= previous and height >= following and (height > previous or height > following):
+            tide_type = "pleamar"
+        elif height <= previous and height <= following and (height < previous or height < following):
+            tide_type = "bajamar"
+        if tide_type is None:
+            continue
 
-        if tag == "table" and "tide-table" in classes:
-            self.in_tide_table = True
-        elif tag == "tr" and self.in_tide_table:
-            self.current_row = []
-        elif tag == "td" and self.current_row is not None:
-            kind = "pleamar" if "tide-high" in classes else "bajamar" if "tide-low" in classes else None
-            if kind:
-                self.current_cell = {"parts": [], "kind": kind}
-
-    def handle_data(self, data):
-        if self.current_cell is not None:
-            self.current_cell["parts"].append(data)
-
-    def handle_endtag(self, tag):
-        if tag == "td" and self.current_cell is not None:
-            text = " ".join(self.current_cell["parts"])
-            entries = re.findall(
-                r"\b(\d{1,2}:\d{2})\s*\(\s*(\d+(?:[.,]\d+)?)\s*m\s*\)",
-                text,
-                re.IGNORECASE
+        event = {
+            "moment": datetime.fromisoformat(times[index]),
+            "type": tide_type,
+            "heightM": height,
+        }
+        if (
+            candidates
+            and candidates[-1]["type"] == tide_type
+            and event["moment"] - candidates[-1]["moment"] <= timedelta(hours=2)
+        ):
+            previous_event = candidates[-1]
+            previous_event["moment"] += (event["moment"] - previous_event["moment"]) / 2
+            previous_event["heightM"] = (
+                max(previous_event["heightM"], height)
+                if tide_type == "pleamar"
+                else min(previous_event["heightM"], height)
             )
-            for time, height in entries:
-                self.current_row.append({
-                    "time": time.zfill(5),
-                    "type": self.current_cell["kind"],
-                    "heightM": float(height.replace(",", "."))
-                })
-            self.current_cell = None
-        elif tag == "tr" and self.current_row is not None:
-            if self.current_row:
-                self.rows.append(self.current_row)
-            self.current_row = None
-        elif tag == "table" and self.in_tide_table:
-            self.in_tide_table = False
+        else:
+            candidates.append(event)
+
+    days = {}
+    for event in candidates:
+        moment = event["moment"] + timedelta(seconds=30)
+        day = moment.date().isoformat()
+        days.setdefault(day, []).append({
+            "time": moment.strftime("%H:%M"),
+            "type": event["type"],
+            "heightM": round(event["heightM"], 2),
+        })
+    return days
 
 
 def fetch_station(station):
-    request = Request(
-        station["source"],
-        headers={
-            "User-Agent": "Mozilla/5.0 (compatible; WindTrackSur/1.0)",
-            "Accept-Language": "es-AR,es;q=0.9"
-        }
-    )
+    model_latitude = station.get("modelLatitude", station["latitude"])
+    model_longitude = station.get("modelLongitude", station["longitude"])
+    params = urlencode({
+        "latitude": model_latitude,
+        "longitude": model_longitude,
+        "hourly": "sea_level_height_msl",
+        "timezone": TIME_ZONE,
+        "past_days": 1,
+        "forecast_days": 10,
+    })
+    source = f"{API_URL}?{params}"
+    request = Request(source, headers={"User-Agent": "WindTrackSur/1.0"})
     with urlopen(request, timeout=30) as response:
         if response.status != 200:
             raise RuntimeError(
-                f"La fuente de mareas de {station['station']} respondió HTTP {response.status}"
+                f"Open-Meteo para {station['station']} respondió HTTP {response.status}"
             )
-        page = response.read().decode("utf-8")
+        data = json.load(response)
 
-    parser = TideTableParser()
-    parser.feed(page)
-    if not parser.selected_date:
-        raise RuntimeError(f"No se encontró la fecha activa en la tabla de {station['station']}")
+    hourly = data.get("hourly", {})
+    times = hourly.get("time")
+    heights = hourly.get("sea_level_height_msl")
+    if not isinstance(times, list) or not isinstance(heights, list):
+        raise RuntimeError(
+            f"Open-Meteo no devolvió niveles del mar horarios para {station['station']}"
+        )
 
-    start_date = datetime.strptime(parser.selected_date, "%Y-%m-%d").date()
-    days = {}
-    seen_rows = set()
-    day_offset = 0
-    for events in parser.rows:
-        row_signature = tuple((event["time"], event["type"], event["heightM"]) for event in events)
-        if row_signature in seen_rows:
-            continue
-        seen_rows.add(row_signature)
-        day = (start_date + timedelta(days=day_offset)).isoformat()
-        day_offset += 1
-        unique_events = {
-            (event["time"], event["type"], event["heightM"]): event
-            for event in events
-        }
-        if len(unique_events) >= 3:
-            days[day] = sorted(unique_events.values(), key=lambda event: event["time"])
-
+    days = {
+        day: sorted(events, key=lambda event: event["time"])
+        for day, events in extract_tide_events(times, heights).items()
+        if len(events) >= 3
+    }
     today = datetime.now(ZoneInfo(TIME_ZONE)).date().isoformat()
     if today not in days:
         raise RuntimeError(
-            f"La tabla de {station['station']} no contiene datos suficientes para {today}"
+            f"Open-Meteo no devolvió suficientes datos de mareas para "
+            f"{station['station']} el {today}"
         )
     if len(days) < 7:
-        raise RuntimeError(f"La tabla de {station['station']} contiene menos de siete días de mareas")
+        raise RuntimeError(
+            f"Open-Meteo devolvió menos de siete días de mareas para {station['station']}"
+        )
 
     return {
-        **station,
+        "source": source,
+        "station": station["station"],
+        "latitude": station["latitude"],
+        "longitude": station["longitude"],
         "timeZone": TIME_ZONE,
         "retrievedDate": today,
-        "days": days
+        "days": days,
     }
 
 

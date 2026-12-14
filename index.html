@@ -1031,7 +1031,7 @@
               : null;
             if (tideTable) {
               document.getElementById("tideTitle").textContent =
-                `MAREA · ${tideTable.station.toUpperCase()} (TABLA DE MAREAS)`;
+                `MAREA · ${tideTable.station.toUpperCase()} (ESTIMACIÓN)`;
             }
             drawTideChart();
           })
@@ -1606,12 +1606,20 @@
     }
 
     function getTideEvents(dateKey) {
-      const dayEvents = tideTable?.days?.[dateKey];
-      if (!Array.isArray(dayEvents)) return [];
-      return dayEvents
-        .map(ev => {
-          const [h, m] = String(ev.time || "00:00").split(":").map(Number);
-          return { minute: h * 60 + m, heightM: Number(ev.heightM), type: ev.type };
+      const midnightUtc = new Date(`${dateKey}T00:00:00Z`);
+      const adjacentDays = [
+        { key: new Date(midnightUtc.getTime() - 86400000).toISOString().slice(0, 10), offset: -1440 },
+        { key: dateKey, offset: 0 },
+        { key: new Date(midnightUtc.getTime() + 86400000).toISOString().slice(0, 10), offset: 1440 }
+      ];
+      return adjacentDays
+        .flatMap(({ key, offset }) => {
+          const dayEvents = tideTable?.days?.[key];
+          if (!Array.isArray(dayEvents)) return [];
+          return dayEvents.map(ev => {
+            const [h, m] = String(ev.time || "00:00").split(":").map(Number);
+            return { minute: h * 60 + m + offset, heightM: Number(ev.heightM), type: ev.type };
+          });
         })
         .filter(ev => Number.isFinite(ev.minute) && Number.isFinite(ev.heightM))
         .sort((a, b) => a.minute - b.minute);
@@ -1761,7 +1769,7 @@
         return `<span>${icon} ${type} <b>${event.time} · ${event.heightM.toFixed(1)} m</b></span>`;
       }).join("");
       summary.innerHTML = eventLabels +
-        `<span>Curva interpolada · tabla consultada ${tideTable.retrievedDate} · <a href="${tideTable.source}" target="_blank" rel="noopener noreferrer">fuente</a></span>`;
+        `<span>Estimación horaria · modelo consultado ${tideTable.retrievedDate} · <a href="${tideTable.source}" target="_blank" rel="noopener noreferrer">fuente</a></span>`;
     }
 
     function initSpotMap() {
