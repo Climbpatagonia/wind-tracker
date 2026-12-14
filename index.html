@@ -222,9 +222,11 @@
     .btn-start { background: var(--good); color: #fff; }
     .btn-stop { background: var(--danger); color: #fff; }
     .btn-sec { background: var(--subcard); color: var(--text); border: 1px solid var(--border); }
-    .windguru-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .windguru-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
     .windguru-links a { display: inline-flex; align-items: center; text-decoration: none; }
     .windguru-links a[hidden] { display: none; }
+    .windguru-link { min-height: 30px; padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; }
+    .windguru-brand { background: #bae6fd; color: #075985; border-color: #7dd3fc; }
     #map, #spotMap { height: 320px; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px; z-index: 1; }
 
     #waterLockOverlay {
@@ -466,10 +468,10 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>PRÓXIMOS DÍAS (HORAS DE LUZ)</span></div>
+        <div class="card-title"><span>PRÓXIMOS DÍAS</span></div>
         <div class="windguru-links">
-          <a class="btn-action btn-sec" href="https://www.windguru.cz/?set=276622" target="_blank" rel="noopener noreferrer">Pronóstico en Windguru</a>
-          <a class="btn-action btn-sec" id="windguruStationLink" href="https://www.windguru.cz/station/16142" target="_blank" rel="noopener noreferrer" hidden>Viento real medido en Windguru</a>
+          <a class="btn-action btn-sec windguru-link windguru-brand" href="https://www.windguru.cz/?set=276622" target="_blank" rel="noopener noreferrer">Windguru</a>
+          <a class="btn-action btn-sec windguru-link" id="windguruStationLink" href="https://www.windguru.cz/station/16142" target="_blank" rel="noopener noreferrer" hidden>🌬️ Viento real</a>
         </div>
         <div class="days-strip" id="daysStrip"></div>
       </div>
