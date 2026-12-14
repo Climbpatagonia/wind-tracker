@@ -6,30 +6,8 @@
       "latitude": -53.7877,
       "longitude": -67.7098,
       "timeZone": "America/Argentina/Ushuaia",
-      "retrievedDate": "2026-12-13",
+      "retrievedDate": "2026-12-14",
       "days": {
-        "2026-12-13": [
-          {
-            "time": "05:08",
-            "type": "bajamar",
-            "heightM": 2.94
-          },
-          {
-            "time": "11:06",
-            "type": "pleamar",
-            "heightM": 7.58
-          },
-          {
-            "time": "17:28",
-            "type": "bajamar",
-            "heightM": 2.13
-          },
-          {
-            "time": "23:49",
-            "type": "pleamar",
-            "heightM": 7.46
-          }
-        ],
         "2026-12-14": [
           {
             "time": "05:47",
@@ -217,6 +195,28 @@
             "type": "pleamar",
             "heightM": 8.03
           }
+        ],
+        "2026-12-23": [
+          {
+            "time": "01:22",
+            "type": "bajamar",
+            "heightM": 2.28
+          },
+          {
+            "time": "07:21",
+            "type": "pleamar",
+            "heightM": 8.34
+          },
+          {
+            "time": "13:51",
+            "type": "bajamar",
+            "heightM": 1.07
+          },
+          {
+            "time": "20:12",
+            "type": "pleamar",
+            "heightM": 8.38
+          }
         ]
       }
     },
@@ -226,30 +226,8 @@
       "latitude": -54.805,
       "longitude": -68.295,
       "timeZone": "America/Argentina/Ushuaia",
-      "retrievedDate": "2026-12-13",
+      "retrievedDate": "2026-12-14",
       "days": {
-        "2026-12-13": [
-          {
-            "time": "01:04",
-            "type": "bajamar",
-            "heightM": 1.0
-          },
-          {
-            "time": "07:32",
-            "type": "pleamar",
-            "heightM": 1.92
-          },
-          {
-            "time": "14:36",
-            "type": "bajamar",
-            "heightM": 0.51
-          },
-          {
-            "time": "21:14",
-            "type": "pleamar",
-            "heightM": 1.42
-          }
-        ],
         "2026-12-14": [
           {
             "time": "01:46",
@@ -439,6 +417,28 @@
           },
           {
             "time": "20:44",
+            "type": "bajamar",
+            "heightM": 0.73
+          }
+        ],
+        "2026-12-23": [
+          {
+            "time": "03:36",
+            "type": "pleamar",
+            "heightM": 2.24
+          },
+          {
+            "time": "10:27",
+            "type": "bajamar",
+            "heightM": 0.34
+          },
+          {
+            "time": "16:46",
+            "type": "pleamar",
+            "heightM": 1.51
+          },
+          {
+            "time": "21:36",
             "type": "bajamar",
             "heightM": 0.73
           }
