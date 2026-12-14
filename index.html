@@ -318,6 +318,12 @@
       background: rgba(245, 158, 11, 0.16);
       border: 2px solid #d08a12;
     }
+    .forecast-table .wind-direction-arrow {
+      display: inline-block;
+      color: var(--blue);
+      font-size: 1.15rem;
+      line-height: 1;
+    }
     .forecast-table .wind-green {
       background: #86efac;
       color: #166534;
@@ -1286,6 +1292,16 @@
           cells: indices.map(i => {
             const deg = forecast.hourly.wind_direction_10m[i];
             return `<td class="${i === nowIdx ? "is-now" : ""}">${degreesToCardinal(deg)}</td>`;
+          })
+        },
+        {
+          label: "Flecha",
+          cells: indices.map(i => {
+            const deg = Number(forecast.hourly.wind_direction_10m[i]);
+            const arrow = Number.isFinite(deg)
+              ? `<span class="wind-direction-arrow" style="transform:rotate(${deg + 90}deg)" role="img" aria-label="Viento hacia ${degreesToCardinal((deg + 180) % 360)}">➤</span>`
+              : "--";
+            return `<td class="${i === nowIdx ? "is-now" : ""}">${arrow}</td>`;
           })
         },
         {
