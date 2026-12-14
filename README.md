@@ -10,6 +10,7 @@ Pronóstico web de viento y mareas para spots de Tierra del Fuego.
 - El historial de aprendizaje se guarda localmente en el navegador y no se comparte entre dispositivos ni visitantes.
 - Mareas de Río Grande (también Cabo Domingo) y Ushuaia actualizadas a diario desde [TidesAtlas](https://tidesatlas.com); el GPS usa la tabla cercana cuando está dentro de 50 km.
 - Selección de ubicación y modelo meteorológico, incluida la ubicación GPS para el pronóstico y la tabla de mareas cercana cuando está disponible.
+- Enlaces a Windguru para el pronóstico general y, al elegir Río Grande, la estación de viento real medida.
 - Mapa con Leaflet/OpenStreetMap.
 - Registro de recorridos mediante GPS.
 - Modo de pantalla bloqueada para uso sobre el agua.

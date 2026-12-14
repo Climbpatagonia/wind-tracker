@@ -222,6 +222,9 @@
     .btn-start { background: var(--good); color: #fff; }
     .btn-stop { background: var(--danger); color: #fff; }
     .btn-sec { background: var(--subcard); color: var(--text); border: 1px solid var(--border); }
+    .windguru-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .windguru-links a { display: inline-flex; align-items: center; text-decoration: none; }
+    .windguru-links a[hidden] { display: none; }
     #map, #spotMap { height: 320px; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px; z-index: 1; }
 
     #waterLockOverlay {
@@ -464,6 +467,10 @@
 
       <div class="card">
         <div class="card-title"><span>PRÓXIMOS DÍAS (HORAS DE LUZ)</span></div>
+        <div class="windguru-links">
+          <a class="btn-action btn-sec" href="https://www.windguru.cz/?set=276622" target="_blank" rel="noopener noreferrer">Pronóstico en Windguru</a>
+          <a class="btn-action btn-sec" id="windguruStationLink" href="https://www.windguru.cz/station/16142" target="_blank" rel="noopener noreferrer" hidden>Viento real medido en Windguru</a>
+        </div>
         <div class="days-strip" id="daysStrip"></div>
       </div>
 
@@ -554,7 +561,13 @@
 
     function onSpotOrModelChange() {
       selectedDayIndex = 0;
+      updateWindguruLinks();
       loadAll();
+    }
+
+    function updateWindguruLinks() {
+      document.getElementById("windguruStationLink").hidden =
+        document.getElementById("spotSelect").value !== "-53.7877,-67.7095";
     }
 
     function spotName() {
@@ -1657,6 +1670,7 @@
     }
 
     renderLearningStatus();
+    updateWindguruLinks();
     initSessionMap();
     loadAll();
     setInterval(refreshStationObservation, 300000);
