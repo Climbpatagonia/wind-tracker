@@ -227,12 +227,32 @@
     .windguru-links a[hidden] { display: none; }
     .windguru-link { min-height: 30px; padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; }
     .windguru-brand { background: #bae6fd; color: #075985; border-color: #7dd3fc; }
-    #map, #spotMap { height: 320px; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px; z-index: 1; }
-    #windChart { width: 100%; height: 190px; display: block; }
-    .wind-chart-legend { display: flex; gap: 16px; color: var(--muted); font-size: 0.78rem; }
-    .wind-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
-    .wind-chart-legend i { width: 16px; border-top: 3px solid #0284c7; }
-    .wind-chart-legend .gust-line { border-top: 2px dashed #d97706; }
+    #map { height: 320px; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px; z-index: 1; }
+    #windMapShell { position: relative; height: 520px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 12px; background: #dfeff0; }
+    #spotMap { position: absolute; inset: 32px 0 72px; z-index: 1; }
+    #windOverlay { position: absolute; inset: 32px 0 72px; z-index: 500; pointer-events: none; }
+    .wind-scale { position: absolute; inset: 0 0 auto; height: 32px; z-index: 700; display: grid; grid-template-columns: 42px repeat(11, 1fr); color: #fff; font-size: 11px; font-weight: 800; text-align: center; line-height: 32px; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+    .wind-scale span:first-child { background: #0e3f73; }
+    .wind-scale span:nth-child(2) { background: #1d6bd5; }
+    .wind-scale span:nth-child(3) { background: #0dc8df; }
+    .wind-scale span:nth-child(4) { background: #44d3a5; }
+    .wind-scale span:nth-child(5) { background: #a1df49; }
+    .wind-scale span:nth-child(6) { background: #e1ef2e; }
+    .wind-scale span:nth-child(7) { background: #ffce32; }
+    .wind-scale span:nth-child(8) { background: #ff9d27; }
+    .wind-scale span:nth-child(9) { background: #ee7226; }
+    .wind-scale span:nth-child(10) { background: #e54a50; }
+    .wind-scale span:nth-child(11) { background: #c84fa7; }
+    .wind-scale span:nth-child(12) { background: #7d38d9; }
+    .wind-timebar { position: absolute; inset: auto 0 0; height: 72px; z-index: 700; display: grid; grid-template-columns: 78px 1fr 78px; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(255,255,255,.94); color: #1e293b; }
+    .wind-timebar button { height: 36px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #1e293b; font-weight: 800; cursor: pointer; }
+    .wind-timebar input { width: 100%; accent-color: #1597de; }
+    .wind-time-label { text-align: center; font-size: 12px; font-weight: 800; }
+    @media (max-width: 680px) {
+      #windMapShell { height: 430px; }
+      .wind-scale { grid-template-columns: 36px repeat(11, 1fr); font-size: 9px; }
+      .wind-timebar { grid-template-columns: 54px 1fr 54px; }
+    }
 
     #waterLockOverlay {
       display: none;
@@ -499,10 +519,21 @@
     <div id="view-map" class="view">
       <div class="card">
         <div class="card-title"><span id="mapTitle">MAPA DEL SPOT</span></div>
-        <div id="spotMap"></div>
-        <div class="card-title" style="margin-top:16px;"><span>VIENTO · OPEN-METEO</span><span id="windChartStatus">Esperando el pronóstico...</span></div>
-        <canvas id="windChart" height="190" aria-label="Pronóstico horario de viento y rachas"></canvas>
-        <div class="wind-chart-legend"><span><i></i>Viento</span><span><i class="gust-line"></i>Rachas</span></div>
+        <div id="windMapShell">
+          <div class="wind-scale" aria-label="Escala de velocidad del viento">
+            <span>kn</span><span>0</span><span>5</span><span>9</span><span>13</span><span>17</span><span>21</span><span>25</span><span>30</span><span>36</span><span>45</span><span>55+</span>
+          </div>
+          <div id="spotMap"></div>
+          <canvas id="windOverlay" aria-label="Capa de viento Open-Meteo"></canvas>
+          <div class="wind-timebar">
+            <button type="button" onclick="changeWindOffset(-3)">&lt; -3 h</button>
+            <div>
+              <input id="windTimeSlider" type="range" min="-3" max="24" value="0" step="1" oninput="setWindOffset(this.value)" />
+              <div id="windTimeLabel" class="wind-time-label">Ahora</div>
+            </div>
+            <button type="button" onclick="changeWindOffset(3)">+3 h &gt;</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -554,6 +585,7 @@
     let sessionTimer = null;
     let totalDistance = 0;
     let currentSpeedKn = 0;
+    let windMapOffset = 0;
 
     try {
       const savedMinWind = localStorage.getItem(MIN_WIND_STORAGE_KEY);
@@ -703,7 +735,7 @@
       if (name === "map") {
         initSpotMap();
         updateSpotMap();
-        renderWindChart();
+        renderWindOverlay();
       }
       if (name === "session") initSessionMap();
     }
@@ -775,7 +807,7 @@
             renderAirportForecast();
             drawTideChart();
             if (document.getElementById("view-map").classList.contains("active")) {
-              renderWindChart();
+              renderWindOverlay();
             }
           })
           .catch(error => {
@@ -1551,6 +1583,7 @@
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap"
       }).addTo(spotMap);
+      spotMap.on("move zoom resize", renderWindOverlay);
       updateSpotMap(spot);
     }
 
@@ -1571,95 +1604,100 @@
       L.marker(position).addTo(spotMap).bindPopup(popup);
     }
 
-    function renderWindChart() {
-      const canvas = document.getElementById("windChart");
-      const status = document.getElementById("windChartStatus");
-      if (!canvas || !status || !document.getElementById("view-map").classList.contains("active")) return;
+    function windColor(kn) {
+      if (kn >= 45) return "#7d38d9";
+      if (kn >= 36) return "#c84fa7";
+      if (kn >= 30) return "#e54a50";
+      if (kn >= 25) return "#ee7226";
+      if (kn >= 21) return "#ff9d27";
+      if (kn >= 17) return "#ffce32";
+      if (kn >= 13) return "#e1ef2e";
+      if (kn >= 9) return "#a1df49";
+      if (kn >= 5) return "#44d3a5";
+      return "#9fdfe8";
+    }
 
+    function setWindOffset(offset) {
+      windMapOffset = Math.max(-3, Math.min(24, Number(offset) || 0));
+      document.getElementById("windTimeSlider").value = windMapOffset;
+      renderWindOverlay();
+    }
+
+    function changeWindOffset(delta) {
+      setWindOffset(windMapOffset + delta);
+    }
+
+    function renderWindOverlay() {
+      if (!spotMap) return;
+      const canvas = document.getElementById("windOverlay");
+      if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
-      if (!rect.width) return;
-      const context = canvas.getContext("2d");
+      if (!rect.width || !rect.height) return;
+
       const ratio = window.devicePixelRatio || 1;
-      const width = rect.width;
-      const height = 190;
-      canvas.width = width * ratio;
-      canvas.height = height * ratio;
+      canvas.width = rect.width * ratio;
+      canvas.height = rect.height * ratio;
+      const context = canvas.getContext("2d");
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      context.clearRect(0, 0, width, height);
+      context.clearRect(0, 0, rect.width, rect.height);
 
-      if (!forecast?.hourly?.time?.length || !forecast.hourly.wind_speed_10m) {
-        status.textContent = "Pronóstico de viento no disponible";
-        return;
-      }
-
+      let index = nearestForecastHour(Date.now() + windMapOffset * 60 * 60 * 1000);
       const calibration = getWeatherCalibration();
-      const start = Math.max(0, nearestForecastHour(Date.now()));
-      const end = Math.min(start + 24, forecast.hourly.time.length - 1);
-      const samples = [];
-      for (let index = start; index <= end; index++) {
-        samples.push({
-          time: forecast.hourly.time[index],
-          wind: calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[index], calibration),
-          gust: calibratedForecastValue("wind_gusts_10m", forecast.hourly.wind_gusts_10m[index], calibration)
-        });
+      const targetTime = forecast?.hourly?.time?.[index];
+      if (targetTime) {
+        const date = new Date(parseForecastTimeMs(targetTime));
+        const label = new Intl.DateTimeFormat("es-AR", {
+          weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+        }).format(date);
+        document.getElementById("windTimeLabel").textContent =
+          windMapOffset === 0 ? `Ahora · ${label}` : `${windMapOffset > 0 ? "+" : ""}${windMapOffset} h · ${label}`;
+      } else {
+        document.getElementById("windTimeLabel").textContent = "Cargando pronóstico Open-Meteo";
       }
 
-      const maxWind = Math.max(10, ...samples.flatMap(sample => [sample.wind, sample.gust]).filter(Number.isFinite));
-      const max = Math.ceil(maxWind / 10) * 10;
-      const plot = { left: 36, right: width - 8, top: 12, bottom: height - 27 };
-      const xAt = index => plot.left + (index / Math.max(1, samples.length - 1)) * (plot.right - plot.left);
-      const yAt = value => plot.bottom - (value / max) * (plot.bottom - plot.top);
+      if (!forecast?.hourly?.time?.length) return;
 
-      context.font = "11px sans-serif";
+      const bounds = spotMap.getBounds();
+      const spacing = rect.width < 600 ? 48 : 64;
       context.lineWidth = 1;
-      context.strokeStyle = getComputedStyle(document.body).getPropertyValue("--border").trim();
-      context.fillStyle = getComputedStyle(document.body).getPropertyValue("--muted").trim();
-      for (let level = 0; level <= max; level += 10) {
-        const y = yAt(level);
-        context.beginPath();
-        context.moveTo(plot.left, y);
-        context.lineTo(plot.right, y);
-        context.stroke();
-        context.fillText(String(level), 4, y + 4);
+      context.globalAlpha = 0.82;
+
+      for (let y = 18; y < rect.height; y += spacing) {
+        for (let x = 18; x < rect.width; x += spacing) {
+          const point = spotMap.containerPointToLatLng([x, y]);
+          if (!bounds.contains(point)) continue;
+
+          const wind = calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[index], calibration);
+          const deg = Number(forecast.hourly.wind_direction_10m[index]);
+          if (!Number.isFinite(wind) || !Number.isFinite(deg)) continue;
+
+          const length = 9 + Math.min(11, wind * 0.35);
+          const angle = (deg + 180) * Math.PI / 180;
+          const dx = Math.sin(angle) * length;
+          const dy = -Math.cos(angle) * length;
+
+          context.save();
+          context.translate(x, y);
+          context.rotate(Math.atan2(dy, dx));
+          context.strokeStyle = windColor(wind);
+          context.fillStyle = windColor(wind);
+          context.beginPath();
+          context.moveTo(-length / 2, 0);
+          context.lineTo(length / 2, 0);
+          context.stroke();
+          context.beginPath();
+          context.moveTo(length / 2, 0);
+          context.lineTo(length / 2 - 4, -3);
+          context.lineTo(length / 2 - 4, 3);
+          context.closePath();
+          context.fill();
+          context.restore();
+        }
       }
-
-      const drawLine = (key, color, dashed = false) => {
-        context.save();
-        context.strokeStyle = color;
-        context.lineWidth = key === "wind" ? 2.5 : 2;
-        context.setLineDash(dashed ? [5, 4] : []);
-        context.beginPath();
-        let started = false;
-        samples.forEach((sample, index) => {
-          if (!Number.isFinite(sample[key])) return;
-          const x = xAt(index);
-          const y = yAt(sample[key]);
-          if (!started) {
-            context.moveTo(x, y);
-            started = true;
-          } else {
-            context.lineTo(x, y);
-          }
-        });
-        context.stroke();
-        context.restore();
-      };
-      drawLine("gust", "#d97706", true);
-      drawLine("wind", "#0284c7");
-
-      samples.forEach((sample, index) => {
-        if (index % 3 !== 0 && index !== samples.length - 1) return;
-        context.fillStyle = getComputedStyle(document.body).getPropertyValue("--muted").trim();
-        context.fillText(sample.time.slice(11, 16), xAt(index) - 13, height - 5);
-      });
-
-      const firstTime = samples[0]?.time.slice(11, 16);
-      const lastTime = samples[samples.length - 1]?.time.slice(11, 16);
-      status.textContent = `kn · ${firstTime}–${lastTime} h · actualización ${forecast.current?.time?.slice(11, 16) || "Open-Meteo"}`;
     }
 
     window.addEventListener("resize", () => {
-      if (document.getElementById("view-map").classList.contains("active")) renderWindChart();
+      if (document.getElementById("view-map").classList.contains("active")) renderWindOverlay();
     });
 
     function getStaticMapSpot() {
