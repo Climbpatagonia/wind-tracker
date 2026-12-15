@@ -220,14 +220,6 @@
 
     .gps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
     @media (max-width: 600px) { .gps-grid { grid-template-columns: repeat(2, 1fr); } }
-    .fit-import { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .fit-import input { max-width: 100%; color: var(--text); }
-    .fit-status { margin-top: 10px; color: var(--muted); font-size: 0.85rem; }
-    .fit-activity-meta { margin: 0 0 12px; color: var(--muted); font-size: 0.88rem; }
-    .activity-history { display: grid; gap: 8px; }
-    .activity-history-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--subcard); }
-    .activity-history-item p { margin: 0; color: var(--muted); font-size: 0.82rem; }
-    .activity-history-actions { display: flex; gap: 6px; }
     .btn-action { padding: 11px 18px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; font-size: 0.92rem; }
     .btn-start { background: var(--good); color: #fff; }
     .btn-stop { background: var(--danger); color: #fff; }
@@ -237,7 +229,7 @@
     .windguru-links a[hidden] { display: none; }
     .windguru-link { min-height: 30px; padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; }
     .windguru-brand { background: #bae6fd; color: #075985; border-color: #7dd3fc; }
-    #map, #fenixMap { height: 320px; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px; z-index: 1; }
+    #map { height: 320px; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px; z-index: 1; }
     #windMapShell { position: relative; height: 520px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-top: 12px; background: #dfeff0; }
     #spotMap { position: absolute; inset: 32px 0 72px; z-index: 1; }
     #windFieldOverlay, #windOverlay {
@@ -539,7 +531,6 @@
     <nav class="nav-pills">
       <button class="pill active" onclick="switchTab('forecast', this)">Pronóstico</button>
       <button class="pill" onclick="switchTab('map', this)">Mapa</button>
-      <button class="pill" onclick="switchTab('fenix', this)">Fénix</button>
       <button class="pill" onclick="switchTab('session', this)">Sesión GPS</button>
     </nav>
   </header>
@@ -659,34 +650,6 @@
       </div>
     </div>
 
-    <div id="view-fenix" class="view">
-      <div class="card">
-        <div class="card-title"><span>ACTIVIDADES GARMIN · FÉNIX</span></div>
-        <p class="fit-activity-meta">Selecciona un archivo .FIT exportado desde Garmin Connect. La actividad y sus métricas se guardan en este navegador; no se suben a un servidor.</p>
-        <div class="fit-import">
-          <input id="fitActivityInput" type="file" accept=".fit,application/octet-stream" aria-label="Seleccionar archivo FIT" disabled />
-        </div>
-        <div id="fitImportStatus" class="fit-status" role="status" aria-live="polite">Cargando lector de archivos FIT...</div>
-        <div id="fitActivityDetails" hidden>
-          <p id="fitActivityMeta" class="fit-activity-meta"></p>
-          <div class="gps-grid">
-            <div class="m-box"><span>Distancia</span><strong id="fitDistance">—</strong></div>
-            <div class="m-box"><span>Duración</span><strong id="fitDuration">—</strong></div>
-            <div class="m-box"><span>Velocidad media</span><strong id="fitAverageSpeed">—</strong></div>
-            <div class="m-box"><span>Velocidad máxima</span><strong id="fitMaximumSpeed">—</strong></div>
-            <div class="m-box"><span>FC media</span><strong id="fitAverageHeartRate">—</strong></div>
-            <div class="m-box"><span>FC máxima</span><strong id="fitMaximumHeartRate">—</strong></div>
-            <div class="m-box"><span>Desnivel positivo</span><strong id="fitAscent">—</strong></div>
-            <div class="m-box"><span>Cadencia media</span><strong id="fitAverageCadence">—</strong></div>
-          </div>
-        </div>
-        <div id="fenixMap" aria-label="Mapa de la actividad Garmin"></div>
-        <div class="card-title" style="margin-top:18px;"><span>ACTIVIDADES GUARDADAS</span></div>
-        <div id="fitActivityHistory" class="activity-history"></div>
-        <div id="fitHistoryStatus" class="fit-status" role="status" aria-live="polite"></div>
-      </div>
-    </div>
-
     <div id="view-session" class="view">
       <div class="card">
         <div class="card-title"><span>SESIÓN GPS</span></div>
@@ -702,9 +665,6 @@
           <button class="btn-action btn-sec" onclick="toggleWaterLock()">Modo agua</button>
         </div>
         <div id="map"></div>
-        <div class="card-title" style="margin-top:18px;"><span>SESIONES GPS GUARDADAS</span></div>
-        <div id="gpsActivityHistory" class="activity-history"></div>
-        <div id="gpsHistoryStatus" class="fit-status" role="status" aria-live="polite"></div>
       </div>
     </div>
   </main>
@@ -724,7 +684,6 @@
 
     const LEARNING_STORAGE_KEY = "windtrack-sur-earg-learning-v1";
     const MIN_WIND_STORAGE_KEY = "windtrack-sur-min-wind-kn";
-    const ACTIVITY_DB_NAME = "windtrack-sur-activities";
     const LEARNING_MIN_SAMPLES = 100;
     const LEARNING_MIN_DAYS = 14;
     const LEARNING_MAX_SAMPLES = 2000;
@@ -733,19 +692,12 @@
     let sessionMap = null;
     let sessionMarker = null;
     let sessionLine = null;
-    let fenixMap = null;
-    let fenixActivityLayer = null;
     let watchId = null;
     let sessionPoints = [];
-    let sessionTrack = [];
     let sessionStart = null;
-    let sessionMaxSpeedMps = 0;
-    let sessionSaveInProgress = false;
-    let sessionFinalized = false;
     let sessionTimer = null;
     let totalDistance = 0;
     let currentSpeedKn = 0;
-    let activityDatabasePromise = null;
     let windMapOffset = 0;
     let spotMapLayer = null;
     let satelliteMapLayer = null;
@@ -932,15 +884,7 @@
         clearTimeout(windGridRefreshTimer);
         windGridRequestId += 1;
       }
-      if (name === "fenix") {
-        initFenixMap();
-        refreshActivityHistory("fit");
-        requestAnimationFrame(() => fenixMap.invalidateSize());
-      }
-      if (name === "session") {
-        initSessionMap();
-        refreshActivityHistory("gps");
-      }
+      if (name === "session") initSessionMap();
     }
 
     function toggleWindMapLayer() {
@@ -2247,144 +2191,6 @@
       return { latitude, longitude, name: option.text };
     }
 
-    function openActivityDatabase() {
-      if (!("indexedDB" in window)) {
-        return Promise.reject(new Error("Este navegador no permite guardar actividades localmente."));
-      }
-      if (!activityDatabasePromise) {
-        activityDatabasePromise = new Promise((resolve, reject) => {
-          const request = indexedDB.open(ACTIVITY_DB_NAME, 1);
-          request.onupgradeneeded = () => {
-            const database = request.result;
-            if (!database.objectStoreNames.contains("activities")) {
-              const store = database.createObjectStore("activities", {
-                keyPath: "id",
-                autoIncrement: true
-              });
-              store.createIndex("type", "type");
-              store.createIndex("startedAt", "startedAt");
-            }
-          };
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error || new Error("No se pudo abrir el historial local."));
-          request.onblocked = () => reject(new Error("El historial está ocupado por otra pestaña. Cierra las otras pestañas e inténtalo de nuevo."));
-        });
-      }
-      return activityDatabasePromise;
-    }
-
-    async function saveActivityRecord(activity) {
-      const database = await openActivityDatabase();
-      return new Promise((resolve, reject) => {
-        const transaction = database.transaction("activities", "readwrite");
-        const request = transaction.objectStore("activities").add(activity);
-        let activityId;
-        request.onsuccess = () => { activityId = request.result; };
-        request.onerror = () => reject(request.error || new Error("No se pudo guardar la actividad."));
-        transaction.oncomplete = () => resolve(activityId);
-        transaction.onerror = () => reject(transaction.error || new Error("No se pudo guardar la actividad."));
-        transaction.onabort = () => reject(transaction.error || new Error("Se canceló el guardado de la actividad."));
-      });
-    }
-
-    async function readActivityRecord(id) {
-      const database = await openActivityDatabase();
-      return new Promise((resolve, reject) => {
-        const transaction = database.transaction("activities", "readonly");
-        const request = transaction.objectStore("activities").get(Number(id));
-        request.onsuccess = () => resolve(request.result || null);
-        request.onerror = () => reject(request.error || new Error("No se pudo leer la actividad guardada."));
-      });
-    }
-
-    async function listActivityRecords(type) {
-      const database = await openActivityDatabase();
-      return new Promise((resolve, reject) => {
-        const transaction = database.transaction("activities", "readonly");
-        const request = transaction.objectStore("activities").index("type").getAll(type);
-        request.onsuccess = () => resolve(request.result.sort((a, b) => b.startedAt - a.startedAt));
-        request.onerror = () => reject(request.error || new Error("No se pudo cargar el historial."));
-      });
-    }
-
-    async function deleteActivityRecord(id) {
-      const database = await openActivityDatabase();
-      return new Promise((resolve, reject) => {
-        const transaction = database.transaction("activities", "readwrite");
-        transaction.objectStore("activities").delete(Number(id));
-        transaction.oncomplete = resolve;
-        transaction.onerror = () => reject(transaction.error || new Error("No se pudo eliminar la actividad."));
-        transaction.onabort = () => reject(transaction.error || new Error("Se canceló la eliminación."));
-      });
-    }
-
-    async function refreshActivityHistory(type) {
-      const isFit = type === "fit";
-      const container = document.getElementById(isFit ? "fitActivityHistory" : "gpsActivityHistory");
-      const status = document.getElementById(isFit ? "fitHistoryStatus" : "gpsHistoryStatus");
-      try {
-        const activities = await listActivityRecords(type);
-        container.replaceChildren();
-        if (!activities.length) {
-          status.textContent = isFit
-            ? "Todavía no hay actividades FIT guardadas."
-            : "Todavía no hay sesiones GPS guardadas.";
-          return;
-        }
-        status.textContent = `${activities.length} actividad(es) guardada(s) solo en este navegador.`;
-        activities.forEach(activity => {
-          const item = document.createElement("div");
-          item.className = "activity-history-item";
-          const summary = document.createElement("div");
-          const title = document.createElement("strong");
-          title.textContent = activity.name;
-          const details = document.createElement("p");
-          details.textContent =
-            `${new Date(activity.startedAt).toLocaleString("es-AR")} · ${activity.metrics.distanceKm.toFixed(2)} km · ${formatFitDuration(activity.metrics.durationSeconds)}`;
-          summary.append(title, details);
-
-          const actions = document.createElement("div");
-          actions.className = "activity-history-actions";
-          const openButton = document.createElement("button");
-          openButton.type = "button";
-          openButton.className = "btn-action btn-sec";
-          openButton.textContent = "Ver";
-          openButton.addEventListener("click", () => {
-            openSavedActivity(activity.id, type).catch(error => {
-              console.error("No se pudo abrir la actividad guardada:", error);
-              status.textContent = error.message || "No se pudo abrir la actividad guardada.";
-            });
-          });
-          const deleteButton = document.createElement("button");
-          deleteButton.type = "button";
-          deleteButton.className = "btn-action btn-sec";
-          deleteButton.textContent = "Eliminar";
-          deleteButton.addEventListener("click", async () => {
-            try {
-              await deleteActivityRecord(activity.id);
-              await refreshActivityHistory(type);
-            } catch (error) {
-              console.error("No se pudo eliminar la actividad guardada:", error);
-              status.textContent = error.message || "No se pudo eliminar la actividad guardada.";
-            }
-          });
-          actions.append(openButton, deleteButton);
-          item.append(summary, actions);
-          container.append(item);
-        });
-      } catch (error) {
-        console.error("No se pudo cargar el historial local:", error);
-        status.textContent = error.message || "No se pudo cargar el historial local.";
-      }
-    }
-
-    async function openSavedActivity(id, type) {
-      const activity = await readActivityRecord(id);
-      if (!activity) throw new Error("La actividad ya no está disponible en el historial.");
-      if (type === "fit") renderSavedFitActivity(activity);
-      else renderSavedGpsActivity(activity);
-    }
-
     function initSessionMap() {
       if (sessionMap) {
         sessionMap.invalidateSize();
@@ -2399,204 +2205,6 @@
       sessionLine = L.polyline([], { color: "#f59e0b", weight: 4 }).addTo(sessionMap);
     }
 
-    function initFenixMap() {
-      if (fenixMap) {
-        fenixMap.invalidateSize();
-        return;
-      }
-      const spot = gpsSpot || getStaticMapSpot();
-      fenixMap = L.map("fenixMap").setView([spot.latitude, spot.longitude], 10);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "&copy; OpenStreetMap"
-      }).addTo(fenixMap);
-      fenixActivityLayer = L.layerGroup().addTo(fenixMap);
-    }
-
-    function formatFitDuration(seconds) {
-      if (!Number.isFinite(seconds) || seconds < 0) return "—";
-      const total = Math.floor(seconds);
-      const hours = String(Math.floor(total / 3600)).padStart(2, "0");
-      const minutes = String(Math.floor((total % 3600) / 60)).padStart(2, "0");
-      const remainder = String(total % 60).padStart(2, "0");
-      return `${hours}:${minutes}:${remainder}`;
-    }
-
-    function fitNumber(value) {
-      return typeof value === "number" && Number.isFinite(value) ? value : null;
-    }
-
-    function fitSemicirclesToDegrees(value) {
-      return value * 180 / 2147483648;
-    }
-
-    function fitDate(value) {
-      if (value instanceof Date && Number.isFinite(value.getTime())) return value;
-      if (typeof value === "number" && Number.isFinite(value)) return new Date(value * 1000);
-      return null;
-    }
-
-    function setFitMetric(id, value, unit = "", decimals = 0) {
-      document.getElementById(id).textContent = value === null
-        ? "—"
-        : `${value.toFixed(decimals)}${unit}`;
-    }
-
-    function renderSavedFitActivity(activity) {
-      initFenixMap();
-      const positions = activity.track.map(point => [point.lat, point.lon]);
-      fenixActivityLayer.clearLayers();
-      if (positions.length > 1) {
-        L.polyline(positions, { color: "#0284c7", weight: 4 }).addTo(fenixActivityLayer);
-      }
-      L.circleMarker(positions[0], {
-        radius: 6, color: "#ffffff", fillColor: "#16a34a", fillOpacity: 1, weight: 2
-      }).bindTooltip("Inicio").addTo(fenixActivityLayer);
-      if (positions.length > 1) {
-        L.circleMarker(positions[positions.length - 1], {
-          radius: 6, color: "#ffffff", fillColor: "#dc2626", fillOpacity: 1, weight: 2
-        }).bindTooltip("Fin").addTo(fenixActivityLayer);
-      }
-      if (positions.length > 1) fenixMap.fitBounds(L.latLngBounds(positions), { padding: [20, 20] });
-      else fenixMap.setView(positions[0], 14);
-
-      document.getElementById("fitActivityMeta").textContent =
-        `${activity.name} · ${new Date(activity.startedAt).toLocaleString("es-AR")}`;
-      setFitMetric("fitDistance", activity.metrics.distanceKm, " km", 2);
-      document.getElementById("fitDuration").textContent = formatFitDuration(activity.metrics.durationSeconds);
-      setFitMetric("fitAverageSpeed", activity.metrics.averageSpeedMps === null ? null : activity.metrics.averageSpeedMps * 1.94384, " kn", 1);
-      setFitMetric("fitMaximumSpeed", activity.metrics.maximumSpeedMps === null ? null : activity.metrics.maximumSpeedMps * 1.94384, " kn", 1);
-      setFitMetric("fitAverageHeartRate", activity.metrics.averageHeartRate, " bpm");
-      setFitMetric("fitMaximumHeartRate", activity.metrics.maximumHeartRate, " bpm");
-      setFitMetric("fitAscent", activity.metrics.ascentMeters, " m");
-      setFitMetric("fitAverageCadence", activity.metrics.averageCadence, " rpm");
-      document.getElementById("fitActivityDetails").hidden = false;
-    }
-
-    window.renderImportedFitActivity = async function (fileName, messages, warningCount) {
-      const records = Array.isArray(messages.recordMesgs) ? messages.recordMesgs : [];
-      const track = records.flatMap(record => {
-        const latitudeSemicircles = fitNumber(record.positionLat);
-        const longitudeSemicircles = fitNumber(record.positionLong);
-        if (latitudeSemicircles === null || longitudeSemicircles === null) return [];
-        const latitude = fitSemicirclesToDegrees(latitudeSemicircles);
-        const longitude = fitSemicirclesToDegrees(longitudeSemicircles);
-        if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return [];
-        return [{
-          lat: latitude,
-          lon: longitude,
-          altitude: fitNumber(record.altitude),
-          speed: fitNumber(record.enhancedSpeed) ?? fitNumber(record.speed),
-          heartRate: fitNumber(record.heartRate),
-          cadence: fitNumber(record.cadence),
-          timestampMs: fitDate(record.timestamp)?.getTime() ?? null
-        }];
-      });
-
-      if (!track.length) {
-        throw new Error("El archivo FIT no contiene puntos GPS para dibujar.");
-      }
-
-      const session = Array.isArray(messages.sessionMesgs) ? messages.sessionMesgs[0] : null;
-      const positions = track.map(point => [point.lat, point.lon]);
-      let calculatedDistance = 0;
-      for (let index = 1; index < track.length; index += 1) {
-        calculatedDistance += haversineDistance(positions[index - 1], positions[index]);
-      }
-      const sessionDistance = fitNumber(session?.totalDistance);
-      const distanceKm = sessionDistance > 0 ? sessionDistance / 1000 : calculatedDistance;
-      const timerSeconds = fitNumber(session?.totalTimerTime);
-      const elapsedSeconds = fitNumber(session?.totalElapsedTime);
-      const firstTimestamp = track.find(point => point.timestampMs !== null)?.timestampMs;
-      const lastTimestamp = [...track].reverse().find(point => point.timestampMs !== null)?.timestampMs;
-      const durationSeconds = timerSeconds > 0
-        ? timerSeconds
-        : elapsedSeconds > 0
-          ? elapsedSeconds
-          : firstTimestamp !== undefined && lastTimestamp !== undefined
-            ? (lastTimestamp - firstTimestamp) / 1000
-            : null;
-      const speeds = track.map(point => point.speed).filter(value => value !== null);
-      const heartRates = track.map(point => point.heartRate).filter(value => value !== null);
-      const altitudes = track.map(point => point.altitude).filter(value => value !== null);
-      const averageSpeed = fitNumber(session?.avgSpeed) ??
-        (durationSeconds > 0 ? distanceKm * 1000 / durationSeconds : null);
-      const maximumSpeed = fitNumber(session?.maxSpeed) ??
-        (speeds.length ? speeds.reduce((maximum, value) => Math.max(maximum, value), 0) : null);
-      const averageHeartRate = fitNumber(session?.avgHeartRate) ??
-        (heartRates.length ? heartRates.reduce((sum, value) => sum + value, 0) / heartRates.length : null);
-      const maximumHeartRate = fitNumber(session?.maxHeartRate) ??
-        (heartRates.length ? heartRates.reduce((maximum, value) => Math.max(maximum, value), 0) : null);
-      let calculatedAscent = 0;
-      for (let index = 1; index < altitudes.length; index += 1) {
-        calculatedAscent += Math.max(0, altitudes[index] - altitudes[index - 1]);
-      }
-      const ascent = fitNumber(session?.totalAscent) ?? (altitudes.length ? calculatedAscent : null);
-      const cadenceSamples = track.map(point => point.cadence).filter(value => value !== null);
-      const averageCadence = fitNumber(session?.avgCadence) ??
-        (cadenceSamples.length
-          ? cadenceSamples.reduce((sum, value) => sum + value, 0) / cadenceSamples.length
-          : null);
-      const activityDate = fitDate(session?.startTime) ??
-        (firstTimestamp === undefined ? null : new Date(firstTimestamp));
-      const sport = typeof session?.sport === "string" ? session.sport : "Actividad";
-      const activity = {
-        type: "fit",
-        name: `${sport} · ${fileName}`,
-        startedAt: activityDate?.getTime() ?? Date.now(),
-        track,
-        metrics: {
-          distanceKm,
-          durationSeconds,
-          averageSpeedMps: averageSpeed,
-          maximumSpeedMps: maximumSpeed,
-          averageHeartRate,
-          maximumHeartRate,
-          ascentMeters: ascent,
-          averageCadence
-        },
-        warningCount
-      };
-
-      renderSavedFitActivity(activity);
-      try {
-        activity.id = await saveActivityRecord(activity);
-        await refreshActivityHistory("fit");
-        document.getElementById("fitImportStatus").textContent = warningCount
-          ? `Actividad importada y guardada con ${warningCount} advertencia(s) de lectura; algunos datos podrían faltar.`
-          : "Actividad importada y guardada en este navegador.";
-      } catch (error) {
-        console.error("La actividad se importó, pero no se pudo guardar:", error);
-        document.getElementById("fitImportStatus").textContent =
-          `Actividad cargada, pero no se pudo guardar: ${error.message || "error de almacenamiento local"}.`;
-      }
-    };
-
-    function renderSavedGpsActivity(activity) {
-      initSessionMap();
-      const positions = activity.track.map(point => [point.lat, point.lon]);
-      sessionLine.setLatLngs(positions);
-      if (positions.length > 1) sessionMap.fitBounds(L.latLngBounds(positions), { padding: [20, 20] });
-      else if (positions.length === 1) sessionMap.setView(positions[0], 14);
-      if (positions.length) {
-        if (!sessionMarker) {
-          sessionMarker = L.circleMarker(positions[positions.length - 1], {
-            radius: 7,
-            color: "#ffffff",
-            fillColor: "#16a34a",
-            fillOpacity: 1,
-            weight: 2
-          }).addTo(sessionMap);
-        } else {
-          sessionMarker.setLatLng(positions[positions.length - 1]);
-        }
-      }
-      document.getElementById("gpsDistance").textContent = `${activity.metrics.distanceKm.toFixed(2)} km`;
-      document.getElementById("gpsTime").textContent = formatFitDuration(activity.metrics.durationSeconds);
-      document.getElementById("gpsSpeed").textContent =
-        `${(activity.metrics.maximumSpeedMps * 1.94384).toFixed(1)} kn máx.`;
-      document.getElementById("gpsStatus").textContent = "Sesión guardada";
-    }
-
     function startSession() {
       if (!navigator.geolocation) {
         document.getElementById("gpsStatus").textContent = "No disponible";
@@ -2604,12 +2212,8 @@
       }
       if (watchId !== null) return;
       sessionPoints = [];
-      sessionTrack = [];
       totalDistance = 0;
       sessionStart = Date.now();
-      sessionMaxSpeedMps = 0;
-      sessionSaveInProgress = false;
-      sessionFinalized = false;
       sessionLine.setLatLngs([]);
       document.getElementById("gpsStatus").textContent = "Buscando señal";
       document.getElementById("gpsTime").textContent = "00:00:00";
@@ -2619,9 +2223,7 @@
         const lon = position.coords.longitude;
         const point = [lat, lon];
         document.getElementById("gpsStatus").textContent = "GPS activo";
-        const speedMps = Number.isFinite(position.coords.speed) ? position.coords.speed : null;
-        currentSpeedKn = speedMps === null ? 0 : speedMps * 1.94384;
-        if (speedMps !== null) sessionMaxSpeedMps = Math.max(sessionMaxSpeedMps, speedMps);
+        currentSpeedKn = position.coords.speed ? position.coords.speed * 1.94384 : 0;
         document.getElementById("gpsSpeed").textContent = `${currentSpeedKn.toFixed(1)} kn`;
         document.getElementById("lockStats").textContent =
           `${currentSpeedKn.toFixed(1)} kn · ${totalDistance.toFixed(2)} km`;
@@ -2634,15 +2236,6 @@
         }
 
         sessionPoints.push(point);
-        sessionTrack.push({
-          lat,
-          lon,
-          timestampMs: Number.isFinite(position.timestamp) ? position.timestamp : Date.now(),
-          altitude: fitNumber(position.coords.altitude),
-          speed: speedMps,
-          heartRate: null,
-          cadence: null
-        });
         sessionLine.addLatLng(point);
         if (!sessionMarker) {
           sessionMarker = L.circleMarker(point, {
@@ -2670,48 +2263,11 @@
       }, 1000);
     }
 
-    async function stopSession() {
-      if (sessionSaveInProgress || sessionFinalized) return;
+    function stopSession() {
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
       watchId = null;
       clearInterval(sessionTimer);
       document.getElementById("gpsStatus").textContent = "Detenido";
-      if (!sessionStart || !sessionTrack.length) return;
-
-      const endedAt = Date.now();
-      const durationSeconds = Math.max(0, (endedAt - sessionStart) / 1000);
-      const activity = {
-        type: "gps",
-        name: `Sesión GPS · ${new Date(sessionStart).toLocaleString("es-AR")}`,
-        startedAt: sessionStart,
-        endedAt,
-        track: sessionTrack,
-        metrics: {
-          distanceKm: totalDistance,
-          durationSeconds,
-          averageSpeedMps: durationSeconds > 0 ? totalDistance * 1000 / durationSeconds : 0,
-          maximumSpeedMps: sessionMaxSpeedMps,
-          averageHeartRate: null,
-          maximumHeartRate: null,
-          ascentMeters: null,
-          averageCadence: null
-        }
-      };
-      document.getElementById("gpsStatus").textContent = "Guardando sesión";
-      sessionSaveInProgress = true;
-      try {
-        await saveActivityRecord(activity);
-        await refreshActivityHistory("gps");
-        sessionFinalized = true;
-        document.getElementById("gpsStatus").textContent = "Sesión guardada";
-      } catch (error) {
-        console.error("No se pudo guardar la sesión GPS:", error);
-        document.getElementById("gpsStatus").textContent = "No se pudo guardar";
-        document.getElementById("gpsHistoryStatus").textContent =
-          error.message || "No se pudo guardar la sesión en este navegador.";
-      } finally {
-        sessionSaveInProgress = false;
-      }
     }
 
     function haversineDistance(a, b) {
@@ -2752,40 +2308,6 @@
         navigator.serviceWorker.register("./sw.js").catch(() => {});
       });
     }
-
-    const fitInput = document.getElementById("fitActivityInput");
-    const fitImportStatus = document.getElementById("fitImportStatus");
-    import("https://cdn.jsdelivr.net/npm/@garmin/fitsdk@21.223.0/+esm")
-      .then(({ Decoder, Stream }) => {
-        fitInput.disabled = false;
-        fitImportStatus.textContent = "Lector listo. Selecciona un archivo .FIT.";
-        fitInput.addEventListener("change", async () => {
-          const file = fitInput.files?.[0];
-          if (!file) return;
-          fitImportStatus.textContent = `Leyendo ${file.name}...`;
-          try {
-            const buffer = await file.arrayBuffer();
-            if (!Decoder.isFIT(Stream.fromArrayBuffer(buffer))) {
-              throw new Error("El archivo seleccionado no parece ser un archivo FIT válido.");
-            }
-            const decoder = new Decoder(Stream.fromArrayBuffer(buffer));
-            if (!decoder.checkIntegrity()) {
-              throw new Error("El archivo FIT está incompleto o su integridad no es válida.");
-            }
-            const { messages, errors } = decoder.read();
-            await window.renderImportedFitActivity(file.name, messages, errors.length);
-          } catch (error) {
-            console.error("No se pudo importar la actividad FIT:", error);
-            fitImportStatus.textContent = error instanceof Error
-              ? error.message
-              : "No se pudo importar el archivo FIT.";
-          }
-        });
-      })
-      .catch(error => {
-        console.error("No se pudo cargar el lector FIT:", error);
-        fitImportStatus.textContent = "No se pudo cargar el lector FIT. Comprueba tu conexión e inténtalo de nuevo.";
-      });
 
     let deferredInstallPrompt = null;
     const installAppBtn = document.getElementById("installAppBtn");

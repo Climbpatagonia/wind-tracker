@@ -12,10 +12,8 @@ Pronóstico web de viento y mareas para spots de Tierra del Fuego.
 - Selección de ubicación y modelo meteorológico, incluida la ubicación GPS para el pronóstico y los datos de mareas de la estación cercana cuando está disponible.
 - Enlaces a Windguru para el pronóstico general y, al elegir Río Grande, la estación de viento real medida.
 - Mapa de viento a pantalla completa con Leaflet, capas calle/satélite, ubicación GPS y una capa de intensidad interpolada desde una cuadrícula de pronósticos Open-Meteo con partículas animadas.
-- Registro de recorridos mediante GPS e importación de actividades Garmin en formato FIT, con ruta e historial local de métricas y recorridos.
+- Registro de recorridos mediante GPS.
 - Modo de pantalla bloqueada para uso sobre el agua.
-
-Las actividades FIT importadas y las sesiones GPS detenidas se guardan en IndexedDB en el navegador. El historial es local a ese dispositivo y no se sincroniza con Garmin Connect ni con un servidor. Las actividades se pueden volver a abrir o eliminar desde sus pantallas. El lector FIT se carga desde el CDN de jsDelivr.
 
 ## Publicación
 
