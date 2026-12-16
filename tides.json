@@ -7,31 +7,9 @@
       "longitude": -67.7098,
       "heightDatumOffsetM": 4.6,
       "timeZone": "America/Argentina/Ushuaia",
-      "retrievedDate": "2026-12-15",
+      "retrievedDate": "2026-12-16",
       "days": {
-        "2026-12-14": [
-          {
-            "time": "05:00",
-            "type": "bajamar",
-            "heightM": 2.52
-          },
-          {
-            "time": "11:00",
-            "type": "pleamar",
-            "heightM": 7.05
-          },
-          {
-            "time": "18:00",
-            "type": "bajamar",
-            "heightM": 1.85
-          }
-        ],
         "2026-12-15": [
-          {
-            "time": "00:00",
-            "type": "pleamar",
-            "heightM": 6.96
-          },
           {
             "time": "06:00",
             "type": "bajamar",
@@ -245,30 +223,8 @@
       "longitude": -68.295,
       "heightDatumOffsetM": 0.95,
       "timeZone": "America/Argentina/Ushuaia",
-      "retrievedDate": "2026-12-15",
+      "retrievedDate": "2026-12-16",
       "days": {
-        "2026-12-14": [
-          {
-            "time": "01:00",
-            "type": "bajamar",
-            "heightM": 1.0
-          },
-          {
-            "time": "08:00",
-            "type": "pleamar",
-            "heightM": 1.84
-          },
-          {
-            "time": "15:00",
-            "type": "bajamar",
-            "heightM": 0.56
-          },
-          {
-            "time": "22:00",
-            "type": "pleamar",
-            "heightM": 1.42
-          }
-        ],
         "2026-12-15": [
           {
             "time": "02:00",
