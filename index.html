@@ -1647,7 +1647,7 @@
     function getCurrentTideState() {
       if (!tideTable) return null;
       const current = getTideDateTime(new Date());
-      if (tideTable.retrievedDate !== current.dateKey) return null;
+      if (!tideTable.days?.[current.dateKey]?.length) return null;
       const events = getTideEvents(current.dateKey);
       const height = tideHeightAt(events, current.minute);
       const laterHeight = tideHeightAt(events, current.minute + 10);
@@ -1680,10 +1680,6 @@
       }
 
       const current = getTideDateTime(new Date());
-      if (tideTable.retrievedDate !== current.dateKey) {
-        summary.textContent = `Datos de mareas desactualizados (${tideTable.retrievedDate}); esperando la actualización diaria.`;
-        return;
-      }
       const todayEvents = tideTable.days[current.dateKey];
       const events = getTideEvents(current.dateKey);
       if (!todayEvents?.length || events.length < 2) {
