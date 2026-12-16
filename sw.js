@@ -1,4 +1,4 @@
-const CACHE_NAME = "kite-rga-v5";
+const CACHE_NAME = "kite-rga-v6";
 const ASSETS = [
   "./",
   "./index.html",
