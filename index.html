@@ -122,20 +122,22 @@
     .hero-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: center; }
     @media (max-width: 680px) { .hero-grid { grid-template-columns: 1fr; } }
     .wind-main { display: flex; align-items: center; gap: 16px; }
+    .wind-indicator { display: flex; flex-direction: column; align-items: center; gap: 3px; }
     .dir-circle {
       width: 54px;
       height: 54px;
       border-radius: 50%;
-      background: var(--subcard);
+      background: #fdf2f8;
       color: var(--text);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 1.5rem;
       line-height: 1;
-      border: 1px solid var(--border);
+      border: 1px solid #fbcfe8;
       transition: transform 0.3s ease;
     }
+    .wind-direction { font-size: 11px; line-height: 1; color: var(--muted); }
     .wind-big { font-size: 3.2rem; font-weight: 800; line-height: 1; color: var(--text); }
     .wind-big small { font-size: 1rem; font-weight: 600; color: var(--muted); }
     .wind-sub { font-size: 0.88rem; color: var(--muted); margin-top: 4px; }
@@ -553,10 +555,13 @@
         </div>
         <div class="hero-grid">
           <div class="wind-main">
-            <div class="dir-circle" id="nowArrow">➤</div>
+            <div class="wind-indicator">
+              <div class="dir-circle" id="nowArrow">➤</div>
+              <div class="wind-direction" id="nowDirection">--</div>
+            </div>
             <div>
               <div class="wind-big"><span id="nowWind">--</span> <small>kn</small></div>
-              <div class="wind-sub" id="nowDetails">rachas -- kn · --</div>
+              <div class="wind-sub" id="nowDetails">rachas -- kn</div>
             </div>
           </div>
           <div class="metrics-boxes">
@@ -942,6 +947,7 @@
         tideTable = null;
         document.getElementById("nowWind").textContent = "--";
         document.getElementById("nowDetails").textContent = "Ubicación no disponible";
+        document.getElementById("nowDirection").textContent = "--";
         document.getElementById("nowTemp").textContent = "--°";
         document.getElementById("nowFeel").textContent = "--°";
         document.getElementById("airportForecast").textContent = error.message;
@@ -1350,9 +1356,9 @@
         ? stationObservation.feelsLike
         : calibratedForecastValue("apparent_temperature", forecast.current.apparent_temperature, calibration);
 
-      const dirLabel = stationObservation
+      const direction = stationObservation
         ? stationObservation.windDirection
-        : `${degreesToCardinal(forecast.current.wind_direction_10m)} (${Math.round(forecast.current.wind_direction_10m)}°)`;
+        : degreesToCardinal(forecast.current.wind_direction_10m);
       const dirDeg = stationObservation
         ? Number.isFinite(stationObservation.windDirectionDegrees)
           ? stationObservation.windDirectionDegrees
@@ -1361,7 +1367,8 @@
 
       document.getElementById("nowWind").textContent = Number.isFinite(wind) ? Math.round(wind) : "--";
       document.getElementById("nowDetails").textContent =
-        `rachas ${Number.isFinite(gust) ? gust.toFixed(1) : "--"} kn · ${dirLabel}`;
+        `rachas ${Number.isFinite(gust) ? gust.toFixed(1) : "--"} kn`;
+      document.getElementById("nowDirection").textContent = direction;
       document.getElementById("nowTemp").textContent = Number.isFinite(temp) ? `${Math.round(temp)}°` : "--°";
       document.getElementById("nowFeel").textContent = Number.isFinite(feel) ? `${Math.round(feel)}°` : "--°";
 
@@ -1583,9 +1590,10 @@
       if (!("speechSynthesis" in window)) return;
       const wind = document.getElementById("nowWind").textContent;
       const details = document.getElementById("nowDetails").textContent;
+      const direction = document.getElementById("nowDirection").textContent;
       const temp = document.getElementById("nowTemp").textContent;
       const tide = document.getElementById("nowTide").textContent;
-      const text = `Condiciones actuales en ${spotName()}. Viento ${wind} nudos, ${details}. Temperatura ${temp}. Marea ${tide}.`;
+      const text = `Condiciones actuales en ${spotName()}. Viento ${wind} nudos, ${details}, dirección ${direction}. Temperatura ${temp}. Marea ${tide}.`;
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "es-AR";
@@ -1648,7 +1656,7 @@
     function getCurrentTideState() {
       if (!tideTable) return null;
       const current = getTideDateTime(new Date());
-      if (tideTable.retrievedDate !== current.dateKey) return null;
+      if (!tideTable.days?.[current.dateKey]?.length) return null;
       const events = getTideEvents(current.dateKey);
       const height = tideHeightAt(events, current.minute);
       const laterHeight = tideHeightAt(events, current.minute + 10);
@@ -1681,10 +1689,6 @@
       }
 
       const current = getTideDateTime(new Date());
-      if (tideTable.retrievedDate !== current.dateKey) {
-        summary.textContent = `Datos de mareas desactualizados (${tideTable.retrievedDate}); esperando la actualización diaria.`;
-        return;
-      }
       const todayEvents = tideTable.days[current.dateKey];
       const events = getTideEvents(current.dateKey);
       if (!todayEvents?.length || events.length < 2) {
