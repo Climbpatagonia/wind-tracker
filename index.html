@@ -132,10 +132,12 @@
       border: 1px solid #fbcfe8;
       transition: transform 0.3s ease;
     }
-    .wind-direction { font-size: 1rem; font-weight: 800; line-height: 1; color: var(--muted); }
+    .wind-direction { font-size: 1rem; font-weight: 800; line-height: 1; color: #2563eb; }
     .wind-big { font-size: 3.2rem; font-weight: 800; line-height: 1; color: var(--text); }
+    .wind-big > span { color: #004225; }
     .wind-big small { font-size: 1rem; font-weight: 600; color: var(--muted); }
     .wind-sub { font-size: 0.88rem; color: var(--muted); margin-top: 4px; }
+    .wind-sub .gust-value { color: #8b008b; font-weight: 700; }
     .metrics-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .m-box {
       background: var(--subcard);
@@ -1361,8 +1363,10 @@
         : Number(forecast.current.wind_direction_10m || 0);
 
       document.getElementById("nowWind").textContent = Number.isFinite(wind) ? Math.round(wind) : "--";
-      document.getElementById("nowDetails").textContent =
-        `rachas ${Number.isFinite(gust) ? gust.toFixed(1) : "--"} kn`;
+      const gustValue = document.createElement("span");
+      gustValue.className = "gust-value";
+      gustValue.textContent = Number.isFinite(gust) ? gust.toFixed(1) : "--";
+      document.getElementById("nowDetails").replaceChildren("rachas ", gustValue, " kn");
       document.getElementById("nowDirection").textContent = direction;
       document.getElementById("nowTemp").textContent = Number.isFinite(temp) ? `${Math.round(temp)}°` : "--°";
       document.getElementById("nowFeel").textContent = Number.isFinite(feel) ? `${Math.round(feel)}°` : "--°";
