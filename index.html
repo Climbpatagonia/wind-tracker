@@ -1362,7 +1362,7 @@
           : cardinalToDegrees(stationObservation.windDirection)
         : Number(forecast.current.wind_direction_10m || 0);
 
-      document.getElementById("nowWind").textContent = Number.isFinite(wind) ? wind.toFixed(2) : "--";
+      document.getElementById("nowWind").textContent = Number.isFinite(wind) ? wind.toFixed(1) : "--";
       const gustValue = document.createElement("span");
       gustValue.className = "gust-value";
       gustValue.textContent = Number.isFinite(gust) ? gust.toFixed(1) : "--";
