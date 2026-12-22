@@ -1,9 +1,9 @@
 {
   "icaoId": "SAWH",
-  "obsTime": 1797890400,
-  "temp": 10,
-  "wdir": 130,
-  "wspd": 12,
+  "obsTime": 1797908400,
+  "temp": 8,
+  "wdir": 50,
+  "wspd": 3,
   "wgst": null,
-  "rawOb": "METAR SAWH 212200Z 13012KT 9999 FEW045 10/03 Q1004"
+  "rawOb": "METAR SAWH 220300Z 05003KT 340V090 9999 FEW045 08/03 Q1003"
 }
