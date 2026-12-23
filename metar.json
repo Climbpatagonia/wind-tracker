@@ -1,9 +1,9 @@
 {
   "icaoId": "SAWH",
-  "obsTime": 1798016400,
-  "temp": 10,
+  "obsTime": 1798041600,
+  "temp": 13,
   "wdir": "VRB",
-  "wspd": 1,
+  "wspd": 3,
   "wgst": null,
-  "rawOb": "METAR SAWH 230900Z VRB01KT 9000 VCSH BKN040 10/06 Q0988"
+  "rawOb": "METAR SAWH 231600Z VRB03KT 9999 FEW037 FEW038TCU SCT047 13/08 Q0986"
 }
