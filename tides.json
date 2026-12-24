@@ -13,73 +13,73 @@
           {
             "time": "01:00",
             "type": "bajamar",
-            "heightM": 1.98
+            "heightM": 1.95
           },
           {
             "time": "07:00",
             "type": "pleamar",
-            "heightM": 7.96
+            "heightM": 7.94
           },
           {
             "time": "13:00",
             "type": "bajamar",
-            "heightM": 0.87
+            "heightM": 0.84
           },
           {
             "time": "20:00",
             "type": "pleamar",
-            "heightM": 8.13
+            "heightM": 8.11
           }
         ],
         "2026-12-24": [
           {
             "time": "02:00",
             "type": "bajamar",
-            "heightM": 1.73
+            "heightM": 1.72
           },
           {
             "time": "08:00",
             "type": "pleamar",
-            "heightM": 8.27
+            "heightM": 8.24
           },
           {
             "time": "14:00",
             "type": "bajamar",
-            "heightM": 0.4
+            "heightM": 0.38
           },
           {
             "time": "21:00",
             "type": "pleamar",
-            "heightM": 8.29
+            "heightM": 8.32
           }
         ],
         "2026-12-25": [
           {
             "time": "03:00",
             "type": "bajamar",
-            "heightM": 1.53
+            "heightM": 1.49
           },
           {
             "time": "09:00",
             "type": "pleamar",
-            "heightM": 8.61
+            "heightM": 8.57
           },
           {
             "time": "15:00",
             "type": "bajamar",
-            "heightM": 0.11
+            "heightM": 0.05
           },
           {
             "time": "22:00",
             "type": "pleamar",
-            "heightM": 8.55
+            "heightM": 8.48
           }
         ],
         "2026-12-26": [
           {
             "time": "04:00",
             "type": "bajamar",
-            "heightM": 1.3
+            "heightM": 1.22
           },
           {
             "time": "10:00",
@@ -89,134 +89,156 @@
           {
             "time": "16:00",
             "type": "bajamar",
-            "heightM": -0.07
+            "heightM": -0.1
           },
           {
             "time": "23:00",
             "type": "pleamar",
-            "heightM": 8.37
+            "heightM": 8.38
           }
         ],
         "2026-12-27": [
           {
             "time": "04:00",
             "type": "bajamar",
-            "heightM": 1.07
+            "heightM": 1.11
           },
           {
             "time": "11:00",
             "type": "pleamar",
-            "heightM": 8.41
+            "heightM": 8.46
           },
           {
             "time": "17:00",
             "type": "bajamar",
-            "heightM": 0.0
+            "heightM": 0.02
           },
           {
             "time": "23:00",
             "type": "pleamar",
-            "heightM": 8.32
+            "heightM": 8.39
           }
         ],
         "2026-12-28": [
           {
             "time": "05:00",
             "type": "bajamar",
-            "heightM": 1.14
+            "heightM": 1.2
           },
           {
             "time": "12:00",
             "type": "pleamar",
-            "heightM": 8.3
+            "heightM": 8.42
           },
           {
             "time": "18:00",
             "type": "bajamar",
-            "heightM": 0.4
+            "heightM": 0.55
           }
         ],
         "2026-12-29": [
           {
             "time": "00:00",
             "type": "pleamar",
-            "heightM": 8.23
+            "heightM": 8.3
           },
           {
             "time": "06:00",
             "type": "bajamar",
-            "heightM": 1.48
+            "heightM": 1.49
           },
           {
             "time": "12:00",
             "type": "pleamar",
-            "heightM": 8.12
+            "heightM": 8.14
           },
           {
             "time": "19:00",
             "type": "bajamar",
-            "heightM": 1.08
+            "heightM": 0.98
           }
         ],
         "2026-12-30": [
           {
             "time": "01:00",
             "type": "pleamar",
-            "heightM": 8.07
+            "heightM": 7.91
           },
           {
             "time": "07:00",
             "type": "bajamar",
-            "heightM": 1.68
+            "heightM": 1.49
           },
           {
             "time": "13:00",
             "type": "pleamar",
-            "heightM": 7.72
+            "heightM": 7.5
           },
           {
             "time": "20:00",
             "type": "bajamar",
-            "heightM": 1.52
+            "heightM": 1.34
           }
         ],
         "2026-12-31": [
           {
             "time": "02:00",
             "type": "pleamar",
-            "heightM": 7.5
+            "heightM": 7.45
           },
           {
             "time": "08:00",
             "type": "bajamar",
-            "heightM": 1.7
+            "heightM": 1.66
           },
           {
             "time": "14:00",
             "type": "pleamar",
-            "heightM": 7.15
+            "heightM": 7.17
           },
           {
             "time": "21:00",
             "type": "bajamar",
-            "heightM": 2.01
+            "heightM": 2.0
           }
         ],
         "2027-01-01": [
           {
             "time": "03:00",
             "type": "pleamar",
-            "heightM": 7.2
+            "heightM": 7.13
           },
           {
             "time": "09:00",
             "type": "bajamar",
-            "heightM": 1.93
+            "heightM": 1.92
           },
           {
-            "time": "15:30",
+            "time": "15:00",
             "type": "pleamar",
-            "heightM": 6.78
+            "heightM": 6.73
+          },
+          {
+            "time": "22:00",
+            "type": "bajamar",
+            "heightM": 2.4
+          }
+        ],
+        "2027-01-02": [
+          {
+            "time": "04:00",
+            "type": "pleamar",
+            "heightM": 6.89
+          },
+          {
+            "time": "10:00",
+            "type": "bajamar",
+            "heightM": 2.11
+          },
+          {
+            "time": "17:00",
+            "type": "pleamar",
+            "heightM": 6.65
           }
         ]
       }
@@ -234,66 +256,66 @@
           {
             "time": "03:00",
             "type": "pleamar",
-            "heightM": 2.17
+            "heightM": 2.14
           },
           {
-            "time": "10:30",
+            "time": "10:00",
             "type": "bajamar",
-            "heightM": 0.44
+            "heightM": 0.39
           },
           {
             "time": "17:00",
             "type": "pleamar",
-            "heightM": 1.58
+            "heightM": 1.55
           },
           {
             "time": "22:00",
             "type": "bajamar",
-            "heightM": 0.98
+            "heightM": 0.95
           }
         ],
         "2026-12-24": [
           {
             "time": "04:00",
             "type": "pleamar",
-            "heightM": 2.33
+            "heightM": 2.3
           },
           {
             "time": "11:00",
             "type": "bajamar",
-            "heightM": 0.41
+            "heightM": 0.37
           },
           {
             "time": "18:00",
             "type": "pleamar",
-            "heightM": 1.7
+            "heightM": 1.67
           },
           {
-            "time": "22:00",
+            "time": "22:30",
             "type": "bajamar",
-            "heightM": 1.05
+            "heightM": 1.01
           }
         ],
         "2026-12-25": [
           {
             "time": "05:00",
             "type": "pleamar",
-            "heightM": 2.42
+            "heightM": 2.38
           },
           {
             "time": "12:00",
             "type": "bajamar",
-            "heightM": 0.4
+            "heightM": 0.36
           },
           {
             "time": "19:00",
             "type": "pleamar",
-            "heightM": 1.65
+            "heightM": 1.64
           },
           {
-            "time": "23:30",
+            "time": "23:00",
             "type": "bajamar",
-            "heightM": 0.97
+            "heightM": 0.98
           }
         ],
         "2026-12-26": [
@@ -310,29 +332,29 @@
           {
             "time": "20:00",
             "type": "pleamar",
-            "heightM": 1.56
+            "heightM": 1.62
           }
         ],
         "2026-12-27": [
           {
             "time": "00:00",
             "type": "bajamar",
-            "heightM": 0.92
+            "heightM": 1.02
           },
           {
             "time": "07:00",
             "type": "pleamar",
-            "heightM": 2.32
+            "heightM": 2.41
           },
           {
             "time": "14:00",
             "type": "bajamar",
-            "heightM": 0.41
+            "heightM": 0.48
           },
           {
             "time": "21:00",
             "type": "pleamar",
-            "heightM": 1.89
+            "heightM": 1.9
           }
         ],
         "2026-12-28": [
@@ -344,100 +366,122 @@
           {
             "time": "08:00",
             "type": "pleamar",
-            "heightM": 2.36
+            "heightM": 2.39
           },
           {
             "time": "15:00",
             "type": "bajamar",
-            "heightM": 0.55
+            "heightM": 0.59
           },
           {
-            "time": "22:00",
+            "time": "21:30",
             "type": "pleamar",
-            "heightM": 1.85
+            "heightM": 1.81
           }
         ],
         "2026-12-29": [
           {
             "time": "03:00",
             "type": "bajamar",
-            "heightM": 1.11
+            "heightM": 1.06
           },
           {
             "time": "09:00",
             "type": "pleamar",
-            "heightM": 2.11
+            "heightM": 2.01
           },
           {
             "time": "16:00",
             "type": "bajamar",
-            "heightM": 0.54
+            "heightM": 0.36
           },
           {
-            "time": "22:30",
+            "time": "22:00",
             "type": "pleamar",
-            "heightM": 1.82
+            "heightM": 1.57
           }
         ],
         "2026-12-30": [
           {
             "time": "04:00",
             "type": "bajamar",
-            "heightM": 0.96
+            "heightM": 0.73
           },
           {
             "time": "10:00",
             "type": "pleamar",
-            "heightM": 1.77
+            "heightM": 1.61
           },
           {
             "time": "17:00",
             "type": "bajamar",
-            "heightM": 0.39
-          },
-          {
-            "time": "23:00",
-            "type": "pleamar",
-            "heightM": 1.71
+            "heightM": 0.28
           }
         ],
         "2026-12-31": [
-          {
-            "time": "05:30",
-            "type": "bajamar",
-            "heightM": 0.81
-          },
-          {
-            "time": "11:00",
-            "type": "pleamar",
-            "heightM": 1.6
-          },
-          {
-            "time": "18:00",
-            "type": "bajamar",
-            "heightM": 0.44
-          }
-        ],
-        "2027-01-01": [
           {
             "time": "00:00",
             "type": "pleamar",
             "heightM": 1.59
           },
           {
-            "time": "07:00",
+            "time": "06:00",
             "type": "bajamar",
-            "heightM": 0.58
+            "heightM": 0.73
           },
           {
-            "time": "13:00",
+            "time": "11:00",
             "type": "pleamar",
-            "heightM": 1.44
+            "heightM": 1.49
           },
           {
             "time": "18:00",
             "type": "bajamar",
-            "heightM": 0.61
+            "heightM": 0.41
+          }
+        ],
+        "2027-01-01": [
+          {
+            "time": "00:00",
+            "type": "pleamar",
+            "heightM": 1.57
+          },
+          {
+            "time": "07:00",
+            "type": "bajamar",
+            "heightM": 0.5
+          },
+          {
+            "time": "13:00",
+            "type": "pleamar",
+            "heightM": 1.33
+          },
+          {
+            "time": "18:00",
+            "type": "bajamar",
+            "heightM": 0.55
+          }
+        ],
+        "2027-01-02": [
+          {
+            "time": "01:00",
+            "type": "pleamar",
+            "heightM": 1.73
+          },
+          {
+            "time": "08:00",
+            "type": "bajamar",
+            "heightM": 0.54
+          },
+          {
+            "time": "14:00",
+            "type": "pleamar",
+            "heightM": 1.38
+          },
+          {
+            "time": "19:00",
+            "type": "bajamar",
+            "heightM": 0.64
           }
         ]
       }
