@@ -1,9 +1,9 @@
 {
   "icaoId": "SAWH",
-  "obsTime": 1798416000,
-  "temp": 12,
+  "obsTime": 1798441200,
+  "temp": 8,
   "wdir": 230,
-  "wspd": 5,
+  "wspd": 23,
   "wgst": null,
-  "rawOb": "METAR SAWH 280000Z 23005KT 200V290 9999 VCSH BKN047 12/05 Q0980"
+  "rawOb": "METAR SAWH 280700Z 23023KT 9999 -RA SCT020 BKN040 08/05 Q0976"
 }
