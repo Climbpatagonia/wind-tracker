@@ -5,6 +5,22 @@ from update_tides import extract_tide_events
 
 
 class ExtractTideEventsTests(unittest.TestCase):
+    def test_interpolates_extremum_time_and_height_with_a_parabola(self):
+        start = datetime(2026, 12, 14)
+        times = [(start + timedelta(hours=index)).isoformat() for index in range(3)]
+
+        high_tide = extract_tide_events(times, [3.4375, 4.9375, 4.4375])
+        low_tide = extract_tide_events(times, [0.5625, 0.0625, 1.5625])
+
+        self.assertEqual(
+            high_tide["2026-12-14"],
+            [{"time": "01:15", "type": "pleamar", "heightM": 5}],
+        )
+        self.assertEqual(
+            low_tide["2026-12-14"],
+            [{"time": "00:45", "type": "bajamar", "heightM": 0}],
+        )
+
     def test_extracts_high_and_low_tides_and_merges_plateaus(self):
         start = datetime(2026, 12, 14)
         times = [(start + timedelta(hours=index)).isoformat() for index in range(9)]
