@@ -257,6 +257,35 @@
     .wind-scale span:nth-child(10) { background: #e54a50; }
     .wind-scale span:nth-child(11) { background: #c84fa7; }
     .wind-scale span:nth-child(12) { background: #7d38d9; }
+    .wind-source-controls {
+      position: absolute;
+      top: 40px;
+      right: 12px;
+      z-index: 750;
+      display: flex;
+      gap: 5px;
+    }
+    .wind-source-controls button {
+      min-width: 52px;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: rgba(255,255,255,.96);
+      color: #1e293b;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 1px 5px rgba(15,23,42,.22);
+    }
+    .wind-source-controls button.active {
+      border-color: #0e3f73;
+      background: #0e3f73;
+      color: #fff;
+    }
+    .wind-source-controls button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
     .wind-timebar { position: absolute; inset: auto 0 0; height: 72px; z-index: 700; display: grid; grid-template-columns: 78px 1fr 78px; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(255,255,255,.94); color: #1e293b; }
     .wind-timebar button { height: 36px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; color: #1e293b; font-weight: 800; cursor: pointer; }
     .wind-timebar input { width: 100%; accent-color: #1597de; }
@@ -631,6 +660,13 @@
           <div class="wind-scale" aria-label="Escala de velocidad del viento">
             <span>kn</span><span>0</span><span>5</span><span>9</span><span>13</span><span>17</span><span>21</span><span>25</span><span>30</span><span>36</span><span>45</span><span>55+</span>
           </div>
+          <div class="wind-source-controls" role="group" aria-label="Fuente del viento del mapa">
+            <button type="button" id="windSourceEarg" onclick="setWindMapSource('earg')"
+              title="Medición puntual EARG extrapolada uniformemente; no representa variaciones espaciales"
+              aria-label="Mostrar medición EARG como campo uniforme en el mapa" aria-pressed="false" disabled>EARG</button>
+            <button type="button" id="windSourceForecast" class="active" onclick="setWindMapSource('forecast')"
+              title="Pronóstico espacial del modelo" aria-label="Mostrar pronóstico de viento" aria-pressed="true">PRONO</button>
+          </div>
           <div id="spotMap"></div>
           <canvas id="windFieldOverlay" aria-label="Intensidad del viento Open-Meteo"></canvas>
           <canvas id="windOverlay" aria-label="Capa de viento Open-Meteo"></canvas>
@@ -644,12 +680,12 @@
           </div>
           <div id="windMapStatus" class="wind-map-status" role="status" aria-live="polite" hidden></div>
           <div class="wind-timebar">
-            <button type="button" onclick="changeWindOffset(-3)">&lt; -3 h</button>
+            <button type="button" id="windTimeBack" onclick="changeWindOffset(-3)">&lt; -3 h</button>
             <div>
               <input id="windTimeSlider" type="range" min="-3" max="24" value="0" step="1" oninput="setWindOffset(this.value)" />
               <div id="windTimeLabel" class="wind-time-label">Ahora</div>
             </div>
-            <button type="button" onclick="changeWindOffset(3)">+3 h &gt;</button>
+            <button type="button" id="windTimeForward" onclick="changeWindOffset(3)">+3 h &gt;</button>
           </div>
         </div>
       </div>
@@ -692,6 +728,7 @@
     const LEARNING_MIN_SAMPLES = 100;
     const LEARNING_MIN_DAYS = 14;
     const LEARNING_MAX_SAMPLES = 2000;
+    const MAX_NAVIGATION_WIND_KNOTS = 27;
 
     let spotMap = null;
     let sessionMap = null;
@@ -704,6 +741,7 @@
     let totalDistance = 0;
     let currentSpeedKn = 0;
     let windMapOffset = 0;
+    let windMapSource = "forecast";
     let spotMapLayer = null;
     let satelliteMapLayer = null;
     let windParticles = [];
@@ -743,6 +781,83 @@
       windGrid = [];
       windGridRevision += 1;
       loadAll();
+    }
+
+    function hasEargWindObservation() {
+      return stationObservation?.sourceLabel === "EARG" &&
+        Number.isFinite(stationObservation.windSpeedKnots) &&
+        typeof stationObservation.windDirection === "string" &&
+        Boolean(stationObservation.windDirection.trim());
+    }
+
+    function eargWindDirectionDegrees() {
+      return Number.isFinite(stationObservation?.windDirectionDegrees)
+        ? stationObservation.windDirectionDegrees
+        : cardinalToDegrees(stationObservation?.windDirection);
+    }
+
+    function updateWindSourceControls() {
+      const eargButton = document.getElementById("windSourceEarg");
+      const forecastButton = document.getElementById("windSourceForecast");
+      const isEarg = windMapSource === "earg";
+      const hasEarg = hasEargWindObservation();
+      eargButton.disabled = !hasEarg;
+      eargButton.classList.toggle("active", isEarg);
+      eargButton.setAttribute("aria-pressed", String(isEarg));
+      forecastButton.classList.toggle("active", !isEarg);
+      forecastButton.setAttribute("aria-pressed", String(!isEarg));
+      document.getElementById("windTimeSlider").disabled = isEarg;
+      document.getElementById("windTimeBack").disabled = isEarg;
+      document.getElementById("windTimeForward").disabled = isEarg;
+
+      const status = document.getElementById("windMapStatus");
+      document.getElementById("windFieldOverlay").setAttribute(
+        "aria-label",
+        isEarg
+          ? "Intensidad uniforme basada en la medición puntual de EARG"
+          : "Intensidad del viento pronosticado por Open-Meteo"
+      );
+      document.getElementById("windOverlay").setAttribute(
+        "aria-label",
+        isEarg
+          ? "Partículas uniformes basadas en la medición puntual de EARG"
+          : "Partículas de viento pronosticado por Open-Meteo"
+      );
+      if (isEarg) {
+        status.hidden = false;
+        status.dataset.kind = "wind-source";
+        status.textContent = hasEarg
+          ? `EARG ${stationObservation.windSpeedKnots.toFixed(1)} kn · ${stationObservation.windDirection} · ${stationObservation.stationTime} · campo uniforme desde una medición puntual`
+          : "No hay una medición válida de EARG disponible para este lugar.";
+      } else if (status.dataset.kind === "wind-source") {
+        status.hidden = true;
+        delete status.dataset.kind;
+      }
+    }
+
+    function setWindMapSource(source) {
+      if (source !== "earg" && source !== "forecast") {
+        throw new Error(`Fuente de viento no válida: ${source}`);
+      }
+      if (source === "earg" && !hasEargWindObservation()) {
+        updateWindSourceControls();
+        return;
+      }
+
+      const previousSource = windMapSource;
+      windMapSource = source;
+      updateWindSourceControls();
+      if (source === "earg") {
+        clearTimeout(windGridRefreshTimer);
+        windGridRequestId += 1;
+      } else {
+        if (previousSource === "earg") {
+          windGrid = [];
+          windGridRevision += 1;
+        }
+        scheduleWindGridRefresh();
+      }
+      renderWindOverlay();
     }
 
     function updateWindguruLinks() {
@@ -943,6 +1058,7 @@
         if (requestId !== loadRequestId) return;
         forecast = null;
         stationObservation = null;
+        updateWindSourceControls();
         tideTable = null;
         document.getElementById("nowWind").textContent = "--";
         document.getElementById("nowDetails").textContent = "Ubicación no disponible";
@@ -962,6 +1078,9 @@
         return;
       }
       if (requestId !== loadRequestId) return;
+      if (windMapSource === "earg" && spot.observationStation !== "EARG") {
+        windMapSource = "forecast";
+      }
       const { latitude, longitude, name } = spot;
       const model = document.getElementById("modelSelect").value;
       const isRioGrande = spot.observationStation === "EARG";
@@ -972,6 +1091,7 @@
       document.getElementById("airportForecastTitle").textContent =
         `PRONÓSTICO DEL MODELO · ${name.toUpperCase()}`;
       stationObservation = null;
+      updateWindSourceControls();
       stationFetchError = null;
       tideTable = null;
       document.getElementById("tideTitle").textContent = `MAREA · ${name.toUpperCase()}`;
@@ -1077,9 +1197,13 @@
 
       await Promise.all(requests);
       if (requestId !== loadRequestId) return;
+      updateWindSourceControls();
       if (isRioGrande && stationObservation) recordLearningObservation();
       renderLearningStatus();
       renderCurrent();
+      if (document.getElementById("view-map").classList.contains("active")) {
+        renderWindOverlay();
+      }
 
       if (stationObservation) {
         document.getElementById("updateTime").textContent =
@@ -1170,6 +1294,8 @@
         stationFetchError = null;
         if (spot.observationStation === "EARG") recordLearningObservation();
         renderCurrent();
+        updateWindSourceControls();
+        renderWindOverlay();
         document.getElementById("updateTime").textContent =
           `${stationObservation.sourceLabel} · ${stationObservation.stationTime}`;
       } catch (error) {
@@ -1177,6 +1303,8 @@
         stationFetchError = error.message;
         renderLearningStatus();
         renderCurrent();
+        updateWindSourceControls();
+        renderWindOverlay();
         console.error(error);
       } finally {
         stationPollInFlight = false;
@@ -1316,6 +1444,12 @@
       return Number(value) + offset;
     }
 
+    function meetsNavigationWindLimits(wind, gust, minWind) {
+      return Number.isFinite(wind) && Number.isFinite(gust) &&
+        wind >= minWind && wind < MAX_NAVIGATION_WIND_KNOTS &&
+        gust < MAX_NAVIGATION_WIND_KNOTS;
+    }
+
     function renderLearningStatus() {
       const status = document.getElementById("learningStatus");
       if (!status) return;
@@ -1394,13 +1528,30 @@
       const banner = document.getElementById("windAdvice");
       const adviceText = document.getElementById("windAdviceText");
       const windowEl = document.getElementById("windWindow");
+      const windLabel = Number.isFinite(wind) ? `${Math.round(wind)} kn` : "--";
+      const gustLabel = Number.isFinite(gust) ? `${Math.round(gust)} kn` : "--";
 
-      if (wind >= minWind) {
+      if (meetsNavigationWindLimits(wind, gust, minWind)) {
         banner.classList.add("good");
-        adviceText.textContent = `¡Buenas condiciones para navegar! (${Math.round(wind)} kn ≥ ${minWind} kn)`;
+        adviceText.textContent =
+          `¡Buenas condiciones para navegar! Viento ${windLabel} · rachas ${gustLabel} ` +
+          `(mínimo ${minWind} kn; ambos <${MAX_NAVIGATION_WIND_KNOTS} kn)`;
       } else {
         banner.classList.remove("good");
-        adviceText.textContent = `Poco viento ahora (${Math.round(wind)} kn). Mínimo configurado: ${minWind} kn`;
+        if ([wind, gust].some(value =>
+          Number.isFinite(value) && value >= MAX_NAVIGATION_WIND_KNOTS
+        )) {
+          adviceText.textContent =
+            `Fuera del límite de navegación: viento ${windLabel} · rachas ${gustLabel} ` +
+            `(máximo <${MAX_NAVIGATION_WIND_KNOTS} kn)`;
+        } else if (!Number.isFinite(wind) || !Number.isFinite(gust)) {
+          adviceText.textContent =
+            `No se puede validar el límite de ${MAX_NAVIGATION_WIND_KNOTS} kn: ` +
+            "faltan datos de viento o rachas.";
+        } else {
+          adviceText.textContent =
+            `Poco viento ahora (${windLabel}). Mínimo configurado: ${minWind} kn`;
+        }
       }
 
       if (forecast?.hourly?.time) {
@@ -1409,7 +1560,12 @@
         for (let i = 0; i < forecast.hourly.time.length; i++) {
           const tMs = parseForecastTimeMs(forecast.hourly.time[i]);
           const w = calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[i], calibration);
-          if (tMs > nowMs && w >= minWind) {
+          const g = calibratedForecastValue(
+            "wind_gusts_10m",
+            forecast.hourly.wind_gusts_10m?.[i],
+            calibration
+          );
+          if (tMs > nowMs && meetsNavigationWindLimits(w, g, minWind)) {
             nextIdx = i;
             break;
           }
@@ -1420,10 +1576,19 @@
           const hourStr = forecast.hourly.time[nextIdx].slice(11, 16);
           const dayPrefix = targetDayKey === todayKey ? "hoy" : targetDayKey;
           const nextWind = Math.round(calibratedForecastValue("wind_speed_10m", forecast.hourly.wind_speed_10m[nextIdx], calibration));
+          const nextGust = Math.round(calibratedForecastValue(
+            "wind_gusts_10m",
+            forecast.hourly.wind_gusts_10m?.[nextIdx],
+            calibration
+          ));
           const nextDir = degreesToCardinal(forecast.hourly.wind_direction_10m[nextIdx]);
-          windowEl.textContent = `Próxima ventana: ${dayPrefix} ${hourStr} h · ${nextWind} kn ${nextDir}`;
+          windowEl.textContent =
+            `Próxima ventana: ${dayPrefix} ${hourStr} h · ${nextWind} kn ${nextDir} · ` +
+            `rachas ${nextGust} kn`;
         } else {
-          windowEl.textContent = `Sin ventanas ≥ ${minWind} kn en los próximos días.`;
+          windowEl.textContent =
+            `Sin ventanas con viento ≥ ${minWind} kn y viento/rachas <${MAX_NAVIGATION_WIND_KNOTS} kn ` +
+            "en los próximos días.";
         }
       }
     }
@@ -1832,7 +1997,8 @@
     }
 
     function scheduleWindGridRefresh() {
-      if (!spotMap || !document.getElementById("view-map").classList.contains("active")) return;
+      if (windMapSource === "earg" || !spotMap ||
+          !document.getElementById("view-map").classList.contains("active")) return;
       clearTimeout(windGridRefreshTimer);
       windGridRefreshTimer = setTimeout(loadWindGrid, 300);
     }
@@ -1861,7 +2027,8 @@
     }
 
     async function loadWindGrid() {
-      if (!spotMap || !document.getElementById("view-map").classList.contains("active")) return;
+      if (windMapSource === "earg" || !spotMap ||
+          !document.getElementById("view-map").classList.contains("active")) return;
       const requestId = ++windGridRequestId;
       const coordinates = mapGridCoordinates();
       const status = document.getElementById("windMapStatus");
@@ -1995,17 +2162,17 @@
       return [125, 56, 217];
     }
 
-    function renderWindField(canvas, rect, index, fallbackWind, fallbackDirection) {
+    function renderWindField(canvas, rect, index, fallbackWind, fallbackDirection, uniform = false) {
       const context = canvas.getContext("2d");
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, canvas.width, canvas.height);
-      const values = windValuesForHour(index).map(point => {
+      const values = (uniform ? [] : windValuesForHour(index)).map(point => {
         const projected = spotMap.latLngToContainerPoint([point.latitude, point.longitude]);
         return { ...point, x: projected.x, y: projected.y };
       });
       windRenderPoints = values;
 
-      if (!values.length) {
+      if (uniform || !values.length) {
         const [red, green, blue] = windGradientRgb(fallbackWind);
         context.fillStyle = `rgba(${red},${green},${blue},0.38)`;
         context.fillRect(0, 0, canvas.width, canvas.height);
@@ -2059,33 +2226,54 @@
         stopWindAnimation();
       }
 
-      let index = nearestForecastHour(Date.now() + windMapOffset * 60 * 60 * 1000);
-      const targetTime = forecast?.hourly?.time?.[index];
-      if (targetTime) {
-        const date = new Date(parseForecastTimeMs(targetTime));
-        const label = new Intl.DateTimeFormat("es-AR", {
-          weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
-        }).format(date);
-        document.getElementById("windTimeLabel").textContent =
-          windMapOffset === 0 ? `Ahora · ${label}` : `${windMapOffset > 0 ? "+" : ""}${windMapOffset} h · ${label}`;
+      const isEarg = windMapSource === "earg";
+      const index = isEarg
+        ? -1
+        : nearestForecastHour(Date.now() + windMapOffset * 60 * 60 * 1000);
+      if (isEarg) {
+        document.getElementById("windTimeLabel").textContent = hasEargWindObservation()
+          ? `EARG observado · ${stationObservation.stationTime}`
+          : "Esperando medición EARG";
       } else {
-        document.getElementById("windTimeLabel").textContent = "Cargando pronóstico Open-Meteo";
+        const targetTime = forecast?.hourly?.time?.[index];
+        if (targetTime) {
+          const date = new Date(parseForecastTimeMs(targetTime));
+          const label = new Intl.DateTimeFormat("es-AR", {
+            weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+          }).format(date);
+          document.getElementById("windTimeLabel").textContent =
+            windMapOffset === 0 ? `Ahora · ${label}` : `${windMapOffset > 0 ? "+" : ""}${windMapOffset} h · ${label}`;
+        } else {
+          document.getElementById("windTimeLabel").textContent = "Cargando pronóstico Open-Meteo";
+        }
       }
 
-      if (!forecast?.hourly?.time?.length) {
+      if (isEarg && !hasEargWindObservation()) {
+        canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+        fieldCanvas.getContext("2d").clearRect(0, 0, fieldCanvas.width, fieldCanvas.height);
+        stopWindAnimation();
+        updateWindSourceControls();
+        return;
+      }
+
+      if (!isEarg && !forecast?.hourly?.time?.length) {
         canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
         fieldCanvas.getContext("2d").clearRect(0, 0, fieldCanvas.width, fieldCanvas.height);
         stopWindAnimation();
         return;
       }
 
-      const calibration = getWeatherCalibration();
-      const wind = calibratedForecastValue(
-        "wind_speed_10m",
-        forecast.hourly.wind_speed_10m[index],
-        calibration
-      );
-      const direction = Number(forecast.hourly.wind_direction_10m[index]);
+      const calibration = isEarg ? null : getWeatherCalibration();
+      const wind = isEarg
+        ? stationObservation.windSpeedKnots
+        : calibratedForecastValue(
+          "wind_speed_10m",
+          forecast.hourly.wind_speed_10m[index],
+          calibration
+        );
+      const direction = isEarg
+        ? eargWindDirectionDegrees()
+        : Number(forecast.hourly.wind_direction_10m[index]);
       if (!Number.isFinite(wind) || !Number.isFinite(direction)) {
         canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
         fieldCanvas.getContext("2d").clearRect(0, 0, fieldCanvas.width, fieldCanvas.height);
@@ -2093,9 +2281,9 @@
         return;
       }
 
-      renderWindField(fieldCanvas, rect, index, wind, direction);
+      renderWindField(fieldCanvas, rect, index, wind, direction, isEarg);
       const signature =
-        `${rect.width}:${rect.height}:${index}:${wind}:${direction}:${windGridRevision}`;
+        `${rect.width}:${rect.height}:${windMapSource}:${index}:${wind}:${direction}:${windGridRevision}`;
       if (signature !== windParticleSignature) {
         stopWindAnimation();
         windParticleSignature = signature;
